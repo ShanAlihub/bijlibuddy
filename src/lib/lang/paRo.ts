@@ -21,7 +21,7 @@ export const PA_RO_PACK: LanguagePack = {
     title: 'BijliBuddy',
     tagline: 'Bill samjho, bill ghatao.',
     subtitle:
-      'Apne LESCO bill di photo lao ya 14-digit reference number likho. 6 agents tuhanu ik ik rupay da hisab dasan ge, bill wadhan di wajah labhan ge te agle mahine bachat da plan banan ge.',
+      'NEPRA qanoon mutabiq har rupay da hisab wekho te apna 200-unit protected rate bachao.',
     ctaPrimary: 'Apna bill check karo',
     ctaSample: 'Sample bill try karo',
     ctaAsk: 'Website te chat karo (Puchho)',

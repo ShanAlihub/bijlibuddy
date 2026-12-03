@@ -8,6 +8,24 @@ import { DEFAULT_TARIFF_TABLE, type TariffTable } from './tariffTable';
 
 export type LanguageCode = 'ur' | 'ro' | 'pa' | 'pa-ro' | 'en';
 export type BillSource = 'upload' | 'sample' | 'manual' | 'reference';
+export type AccountRole = 'admin' | 'user';
+
+export const ADMIN_EMAIL = 'gshan786ali@gmail.com';
+
+export interface UserAccount {
+  email: string;
+  name: string;
+  passwordHash: string;
+  createdAt: string;
+  role: AccountRole;
+}
+
+export interface AuthSession {
+  email: string;
+  name: string;
+  role: AccountRole;
+  loggedInAt: string;
+}
 
 export const DISCO_LIST = [
   'LESCO',
@@ -175,11 +193,15 @@ export interface AppStore {
   midmonth: MidMonthEntry[];
   complaints: ComplaintRecord[];
   users: UserProfile;
+  accounts?: UserAccount[];
   admin: AdminState;
 }
 
 const STORAGE_KEY = 'bijlibuddy_store_v1';
+const SESSION_KEY = 'bijlibuddy_session_v1';
 const STORE_VERSION = 1;
+const LOCKOUT_MAX_ATTEMPTS = 5;
+const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
 
 function createSeedSampleBills(tariff: TariffTable): BillRecord[] {
   const billACharges = calculateBill(
@@ -358,8 +380,9 @@ export function createInitialStore(): AppStore {
       streakMonths: 1,
       history6Months: [142, 165, 180, 174, 158, 150],
     },
+    accounts: [],
     admin: {
-      email: 'gshan0909ali@gmail.com',
+      email: ADMIN_EMAIL,
       passwordHash: null, // Set on first admin setup; never stored plaintext in code
       failedLoginAttempts: 0,
       lockedUntil: null,
@@ -408,7 +431,18 @@ export function loadStore(): AppStore {
       saveStore(initial);
       return initial;
     }
-    return parsed as AppStore;
+    const normalized = parsed as AppStore;
+    if (!Array.isArray(normalized.accounts)) {
+      normalized.accounts = [];
+    }
+    if (
+      normalized.admin &&
+      normalized.admin.email === 'gshan0909ali@gmail.com' &&
+      normalized.admin.passwordHash === null
+    ) {
+      normalized.admin.email = ADMIN_EMAIL;
+    }
+    return normalized;
   } catch {
     const initial = createInitialStore();
     saveStore(initial);
@@ -442,6 +476,326 @@ export async function hashPassword(password: string): Promise<string> {
   return Array.from(new Uint8Array(digest))
     .map((b) => b.toString(16).padStart(2, '0'))
     .join('');
+}
+
+export function loadSession(): AuthSession | null {
+  const storage = getStorage();
+  if (!storage) return null;
+  try {
+    const raw = storage.getItem(SESSION_KEY);
+    if (!raw) return null;
+    const parsed = JSON.parse(raw) as Partial<AuthSession>;
+    if (!parsed || !parsed.email || (parsed.role !== 'admin' && parsed.role !== 'user')) {
+      return null;
+    }
+    return {
+      email: parsed.email,
+      name: parsed.name || parsed.email,
+      role: parsed.role,
+      loggedInAt: parsed.loggedInAt || new Date().toISOString(),
+    };
+  } catch {
+    return null;
+  }
+}
+
+export function saveSession(session: AuthSession | null): void {
+  const storage = getStorage();
+  if (!storage) return;
+  try {
+    if (!session) {
+      storage.removeItem(SESSION_KEY);
+    } else {
+      storage.setItem(SESSION_KEY, JSON.stringify(session));
+    }
+  } catch {
+    // Ignore storage errors
+  }
+}
+
+export async function setupAdminAccount(
+  email: string,
+  password: string
+): Promise<{ ok: boolean; message: string; session?: AuthSession; store?: AppStore }> {
+  const cleanEmail = email.trim().toLowerCase();
+  if (!cleanEmail.includes('@')) {
+    return { ok: false, message: 'Enter a valid admin email address.' };
+  }
+  if (cleanEmail !== ADMIN_EMAIL.toLowerCase()) {
+    return { ok: false, message: `Admin account email must be ${ADMIN_EMAIL}.` };
+  }
+  if (password.length < 12) {
+    return { ok: false, message: 'Admin password must be at least 12 characters.' };
+  }
+
+  const digest = await hashPassword(password);
+  const current = loadStore();
+  const existingAccounts = current.accounts ?? [];
+  const adminAccount: UserAccount = {
+    email: ADMIN_EMAIL,
+    name: 'BijliBuddy Admin',
+    passwordHash: digest,
+    createdAt: new Date().toISOString(),
+    role: 'admin',
+  };
+  const nextAccounts = [
+    adminAccount,
+    ...existingAccounts.filter((a) => a.email.toLowerCase() !== ADMIN_EMAIL.toLowerCase()),
+  ];
+
+  const updated: AppStore = {
+    ...current,
+    accounts: nextAccounts,
+    admin: {
+      ...current.admin,
+      email: ADMIN_EMAIL,
+      passwordHash: digest,
+      failedLoginAttempts: 0,
+      lockedUntil: null,
+    },
+  };
+  saveStore(updated);
+
+  const session: AuthSession = {
+    email: ADMIN_EMAIL,
+    name: 'BijliBuddy Admin',
+    role: 'admin',
+    loggedInAt: new Date().toISOString(),
+  };
+  saveSession(session);
+  return { ok: true, message: 'Admin account created.', session, store: updated };
+}
+
+export async function registerUserAccount(
+  name: string,
+  email: string,
+  password: string
+): Promise<{ ok: boolean; message: string; session?: AuthSession }> {
+  const cleanName = name.trim();
+  const cleanEmail = email.trim().toLowerCase();
+  if (cleanName.length < 2) {
+    return { ok: false, message: 'Enter your name (at least 2 characters).' };
+  }
+  if (!cleanEmail.includes('@') || !cleanEmail.includes('.')) {
+    return { ok: false, message: 'Enter a valid email address.' };
+  }
+  if (cleanEmail === ADMIN_EMAIL.toLowerCase()) {
+    return {
+      ok: false,
+      message: 'This email is reserved for the admin account. Please sign in at Login or /admin.',
+    };
+  }
+  if (password.length < 8) {
+    return { ok: false, message: 'Password must be at least 8 characters.' };
+  }
+
+  const current = loadStore();
+  const existing = current.accounts ?? [];
+  if (existing.some((u) => u.email.toLowerCase() === cleanEmail)) {
+    return { ok: false, message: 'An account with this email already exists. Sign in instead.' };
+  }
+
+  const passwordHash = await hashPassword(password);
+  const newAccount: UserAccount = {
+    email: cleanEmail,
+    name: cleanName,
+    passwordHash,
+    createdAt: new Date().toISOString(),
+    role: 'user',
+  };
+
+  const updated: AppStore = {
+    ...current,
+    accounts: [newAccount, ...existing],
+    users: {
+      ...current.users,
+      name: cleanName,
+    },
+    admin: {
+      ...current.admin,
+      analytics: {
+        ...current.admin.analytics,
+        users: current.admin.analytics.users + 1,
+      },
+    },
+  };
+  saveStore(updated);
+
+  const session: AuthSession = {
+    email: cleanEmail,
+    name: cleanName,
+    role: 'user',
+    loggedInAt: new Date().toISOString(),
+  };
+  saveSession(session);
+  return { ok: true, message: 'Account created.', session };
+}
+
+export async function loginWithEmailPassword(
+  email: string,
+  password: string
+): Promise<{
+  ok: boolean;
+  message: string;
+  session?: AuthSession;
+  needsAdminSetup?: boolean;
+  store?: AppStore;
+}> {
+  const cleanEmail = email.trim().toLowerCase();
+  const current = loadStore();
+
+  // Check admin account first
+  if (cleanEmail === current.admin.email.trim().toLowerCase() || cleanEmail === ADMIN_EMAIL.toLowerCase()) {
+    if (current.admin.passwordHash === null) {
+      return {
+        ok: false,
+        needsAdminSetup: true,
+        message: 'Admin account has not been set up on this browser yet. Create it on /admin first.',
+      };
+    }
+    if (current.admin.lockedUntil && current.admin.lockedUntil > Date.now()) {
+      const minsLeft = Math.ceil((current.admin.lockedUntil - Date.now()) / 60000);
+      return {
+        ok: false,
+        message: `Too many failed attempts. Locked for ~${minsLeft} minute(s).`,
+        store: current,
+      };
+    }
+    const digest = await hashPassword(password);
+    if (digest !== current.admin.passwordHash) {
+      const nextAttempts = (current.admin.failedLoginAttempts ?? 0) + 1;
+      const lockedUntil =
+        nextAttempts >= LOCKOUT_MAX_ATTEMPTS ? Date.now() + LOCKOUT_WINDOW_MS : null;
+      const updated: AppStore = {
+        ...current,
+        admin: {
+          ...current.admin,
+          failedLoginAttempts: lockedUntil ? 0 : nextAttempts,
+          lockedUntil,
+        },
+      };
+      saveStore(updated);
+      return {
+        ok: false,
+        message: lockedUntil
+          ? 'Too many failed attempts. Account locked for 15 minutes.'
+          : 'Invalid email or password.',
+        store: updated,
+      };
+    }
+
+    const updated: AppStore = {
+      ...current,
+      admin: { ...current.admin, failedLoginAttempts: 0, lockedUntil: null },
+    };
+    saveStore(updated);
+    const session: AuthSession = {
+      email: current.admin.email,
+      name: 'BijliBuddy Admin',
+      role: 'admin',
+      loggedInAt: new Date().toISOString(),
+    };
+    saveSession(session);
+    return { ok: true, message: 'Signed in as admin.', session, store: updated };
+  }
+
+  // Standard user account lookup
+  const account = (current.accounts ?? []).find(
+    (u) => u.email.toLowerCase() === cleanEmail && u.role === 'user'
+  );
+  if (!account) {
+    return { ok: false, message: 'Invalid email or password.' };
+  }
+  const digest = await hashPassword(password);
+  if (digest !== account.passwordHash) {
+    return { ok: false, message: 'Invalid email or password.' };
+  }
+
+  const updated: AppStore = {
+    ...current,
+    users: { ...current.users, name: account.name },
+  };
+  saveStore(updated);
+
+  const session: AuthSession = {
+    email: account.email,
+    name: account.name,
+    role: 'user',
+    loggedInAt: new Date().toISOString(),
+  };
+  saveSession(session);
+  return { ok: true, message: 'Signed in.', session, store: updated };
+}
+
+export async function changeAccountPassword(
+  email: string,
+  role: AccountRole,
+  currentPassword: string,
+  newPassword: string
+): Promise<{ ok: boolean; message: string; store?: AppStore }> {
+  const current = loadStore();
+  const minLen = role === 'admin' ? 12 : 8;
+  if (newPassword.length < minLen) {
+    return { ok: false, message: `New password must be at least ${minLen} characters.` };
+  }
+
+  const oldDigest = await hashPassword(currentPassword);
+  const newDigest = await hashPassword(newPassword);
+
+  if (role === 'admin') {
+    if (oldDigest !== current.admin.passwordHash) {
+      return { ok: false, message: 'Current password is incorrect.' };
+    }
+    const nextAccounts = (current.accounts ?? []).map((a) =>
+      a.role === 'admin' ? { ...a, passwordHash: newDigest } : a
+    );
+    const updated: AppStore = {
+      ...current,
+      accounts: nextAccounts,
+      admin: { ...current.admin, passwordHash: newDigest },
+    };
+    saveStore(updated);
+    return { ok: true, message: 'Admin password updated (SHA-256 hash saved locally).', store: updated };
+  }
+
+  const cleanEmail = email.trim().toLowerCase();
+  const target = (current.accounts ?? []).find(
+    (a) => a.email.toLowerCase() === cleanEmail && a.role === 'user'
+  );
+  if (!target) {
+    return { ok: false, message: 'Account not found.' };
+  }
+  if (oldDigest !== target.passwordHash) {
+    return { ok: false, message: 'Current password is incorrect.' };
+  }
+  const updated: AppStore = {
+    ...current,
+    accounts: (current.accounts ?? []).map((a) =>
+      a.email.toLowerCase() === cleanEmail ? { ...a, passwordHash: newDigest } : a
+    ),
+  };
+  saveStore(updated);
+  return { ok: true, message: 'Password updated (SHA-256 hash saved locally).', store: updated };
+}
+
+export function updateUserDisplayName(email: string, nextName: string): AppStore {
+  const cleanName = nextName.trim();
+  const current = loadStore();
+  if (!cleanName) return current;
+  const cleanEmail = email.trim().toLowerCase();
+  const updated: AppStore = {
+    ...current,
+    users: { ...current.users, name: cleanName },
+    accounts: (current.accounts ?? []).map((a) =>
+      a.email.toLowerCase() === cleanEmail ? { ...a, name: cleanName } : a
+    ),
+  };
+  saveStore(updated);
+  const sess = loadSession();
+  if (sess && sess.email.toLowerCase() === cleanEmail) {
+    saveSession({ ...sess, name: cleanName });
+  }
+  return updated;
 }
 
 /**

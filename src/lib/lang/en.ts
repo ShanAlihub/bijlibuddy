@@ -21,7 +21,7 @@ export const EN_PACK: LanguagePack = {
     title: 'BijliBuddy',
     tagline: 'Bill samjho, bill ghatao.',
     subtitle:
-      'Upload your LESCO bill photo or enter your 14-digit reference number. Six specialist agents explain every rupee, diagnose bill spikes, guard your 200-unit protected slab, and plan your savings.',
+      'Check every rupee under NEPRA rules, catch overcharges, and guard your 200-unit protected slab.',
     ctaPrimary: 'Apna bill check karo',
     ctaSample: 'Sample bill try karo',
     ctaAsk: 'Chat on the website (Ask Crew)',
