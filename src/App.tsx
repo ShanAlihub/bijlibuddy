@@ -1,9 +1,12 @@
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect } from 'react';
 import { Route, Routes } from 'react-router-dom';
+import AgentWidget from './components/AgentWidget';
 import Footer from './components/Footer';
 import Navbar from './components/Navbar';
 import { AuthProvider } from './lib/AuthContext';
 import { LanguageProvider } from './lib/LanguageContext';
+import { applySeoConfig } from './lib/seo';
+import { loadStore } from './lib/store';
 import HomePage from './pages/HomePage';
 
 const UploadPage = lazy(() => import('./pages/UploadPage'));
@@ -22,6 +25,14 @@ const BlogPage = lazy(() => import('./pages/BlogPage'));
 const LoginPage = lazy(() => import('./pages/LoginPage'));
 const SignupPage = lazy(() => import('./pages/SignupPage'));
 const DashboardPage = lazy(() => import('./pages/DashboardPage'));
+const FaqPage = lazy(() => import('./pages/FaqPage'));
+const FeedbackPage = lazy(() => import('./pages/FeedbackPage'));
+const ContactPage = lazy(() => import('./pages/ContactPage'));
+const HowToUsePage = lazy(() => import('./pages/HowToUsePage'));
+const ToolsPage = lazy(() => import('./pages/ToolsPage'));
+const CalculatorsPage = lazy(() => import('./pages/CalculatorsPage'));
+const AgentPage = lazy(() => import('./pages/AgentPage'));
+const NotFoundPage = lazy(() => import('./pages/NotFoundPage'));
 
 function RouteLoadingFallback() {
   return (
@@ -32,6 +43,10 @@ function RouteLoadingFallback() {
 }
 
 export default function App() {
+  useEffect(() => {
+    applySeoConfig(loadStore().admin.seo);
+  }, []);
+
   return (
     <LanguageProvider>
       <AuthProvider>
@@ -59,11 +74,19 @@ export default function App() {
                 <Route path="/login" element={<LoginPage />} />
                 <Route path="/signup" element={<SignupPage />} />
                 <Route path="/dashboard" element={<DashboardPage />} />
-                <Route path="*" element={<HomePage />} />
+                <Route path="/faq" element={<FaqPage />} />
+                <Route path="/feedback" element={<FeedbackPage />} />
+                <Route path="/contact" element={<ContactPage />} />
+                <Route path="/how-to-use" element={<HowToUsePage />} />
+                <Route path="/tools" element={<ToolsPage />} />
+                <Route path="/calculators" element={<CalculatorsPage />} />
+                <Route path="/agent" element={<AgentPage />} />
+                <Route path="*" element={<NotFoundPage />} />
               </Routes>
             </Suspense>
           </main>
           <Footer />
+          <AgentWidget />
         </div>
       </AuthProvider>
     </LanguageProvider>
