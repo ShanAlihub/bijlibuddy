@@ -146,8 +146,8 @@ export default function UploadPage() {
           </label>
           <div className="bb-alert bb-alert-teal" style={{ alignSelf: 'end' }}>
             {disco === 'K-Electric'
-              ? 'K-Electric: same national schedule (S.R.O. 279(I)/2026); KE-specific terms may differ — check your KE bill.'
-              : 'Same national tariff for all DISCOs (S.R.O. 279(I)/2026).'}
+              ? 'National schedule (S.R.O. 279(I)/2026) + 1.5% KE duty.'
+              : 'National domestic tariff (S.R.O. 279(I)/2026).'}
           </div>
         </div>
       </section>
@@ -163,7 +163,7 @@ export default function UploadPage() {
             setErrorMsg('');
           }}
         >
-          ✍️ Quick 4-Field Entry (Primary)
+          ✍️ Quick 4-Field Entry
         </button>
         <button
           type="button"
@@ -212,7 +212,7 @@ export default function UploadPage() {
       {/* Primary Path: 4-Field Manual Entry */}
       {activeTab === 'manual' && (
         <form onSubmit={handleQuickManualSubmit} className="bb-card bb-form-stack">
-          <h2>⚡ Quick 4-Field Bill Check (Fastest &amp; Most Accurate on Mobile)</h2>
+          <h2>Quick 4-Field Bill Check</h2>
           <div className="bb-form-grid">
             <label className="bb-field">
               <span>1. Units Consumed (kWh)</span>
@@ -227,7 +227,7 @@ export default function UploadPage() {
             </label>
 
             <label className="bb-field">
-              <span>2. Printed Bill Total (Rs, optional — checks mismatch)</span>
+              <span>2. Printed Bill Total (Rs, optional)</span>
               <input
                 type="number"
                 min={0}
@@ -252,7 +252,7 @@ export default function UploadPage() {
             </label>
 
             <label className="bb-field">
-              <span>4. Sanctioned Load (kW — ≥5 kW bills Time of Use)</span>
+              <span>4. Sanctioned Load (kW)</span>
               <input
                 type="number"
                 min={0.5}
@@ -267,7 +267,7 @@ export default function UploadPage() {
           </div>
 
           <button type="submit" className="bb-btn bb-btn-primary">
-            ⚡ Continue to Confirm &amp; Run 6-Agent Crew
+            ⚡ Run 6-Agent Check
           </button>
         </form>
       )}

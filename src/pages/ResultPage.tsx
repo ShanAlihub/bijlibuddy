@@ -291,16 +291,23 @@ export default function ResultPage() {
 
   return (
     <div className="bb-page bb-fade-in">
-      <div className="bb-tariff-asof">
-        <span>
-          📌 <strong>Tariff as of {store.tariff.updatedAt}</strong> ({store.tariff.sourceLabel}, v
-          {store.tariff.version}) — FCA Rs {store.tariff.fca.ratePerUnit.toFixed(4)} (
-          {store.tariff.fca.sroRef}), QTA Rs {store.tariff.qta.ratePerUnit.toFixed(4)} (
-          {store.tariff.qta.label}). December values proposed (flat FCA Rs 3.04 + QTA Rs 1.34,
-          NEPRA hearing Dec 2) — not yet notified; an admin can update them in Local settings when
-          notified.
-        </span>
-      </div>
+      <details className="bb-details-card">
+        <summary className="bb-details-summary">
+          <span>
+            {bill.disco} · {bill.charges.isFiler ? 'Filer (ATL)' : 'Non-Filer'} · Tariff{' '}
+            {store.tariff.updatedAt} · {pack.result.estimateDisclaimer}
+          </span>
+          <span className="bb-source-badge">source: {bill.source}</span>
+        </summary>
+        <div className="bb-details-body">
+          <span>
+            <strong>{store.tariff.sourceLabel}</strong> (v{store.tariff.version}) — FCA Rs{' '}
+            {store.tariff.fca.ratePerUnit.toFixed(4)} ({store.tariff.fca.sroRef}), QTA Rs{' '}
+            {store.tariff.qta.ratePerUnit.toFixed(4)} ({store.tariff.qta.label}).
+          </span>
+          <span>⚖️ {pack.result.adviceDisclaimer}</span>
+        </div>
+      </details>
 
       {bill.charges.adjustmentWarnings.length > 0 && (
         <div className="bb-alert bb-alert-amber" role="status">
@@ -314,15 +321,6 @@ export default function ResultPage() {
           ⚖️ <strong>Eligibility Gate Applied:</strong> {bill.charges.eligibilityNote}
         </div>
       )}
-
-      <div className="bb-disclaimer-bar">
-        <span>ℹ️ {pack.result.estimateDisclaimer}</span>
-        <span>⚖️ {pack.result.adviceDisclaimer}</span>
-        <span className="bb-source-badge">
-          {bill.disco} · {bill.charges.isFiler ? 'Filer (ATL)' : 'Non-Filer (s.235 tax applies ≥ Rs 25,000)'} ·{' '}
-          source: {bill.source}
-        </span>
-      </div>
 
       {/* Hero Total + FCA Stamp */}
       <section className="bb-result-hero">

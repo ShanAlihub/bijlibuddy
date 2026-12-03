@@ -54,10 +54,8 @@ export default function SourcesPage() {
   return (
     <div className="bb-page bb-fade-in">
       <div className="bb-page-header">
-        <h1>📚 Verified Tariff &amp; Regulatory Sources</h1>
-        <p>
-          Every rate, rule, and legal citation in BijliBuddy comes from public NEPRA notifications and verified Pakistani energy references — never invented by an AI model.
-        </p>
+        <h1>Verified Tariff &amp; Regulatory Sources</h1>
+        <p>Public NEPRA notifications and energy references behind BijliBuddy&apos;s rates.</p>
       </div>
 
       <div className="bb-qa-grid">
