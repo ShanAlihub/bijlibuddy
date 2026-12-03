@@ -1,0 +1,166 @@
+import type { DetectiveDiagnosis } from './agents';
+import {
+  loadStore,
+  saveStore,
+  type BillRecord,
+  type ComplaintRecord,
+} from './store';
+
+export interface ComplaintRouting {
+  primaryChannel: '118' | 'CCMS' | 'SDO';
+  subdivisionCode: string;
+  helpline: string;
+  smsCode: string;
+  ccmsPortal: string;
+  qaEmail: string;
+  nepraPhone: string;
+  escalationLadder: string[];
+  evidenceChecklist: string[];
+}
+
+/**
+ * Auto-selects the grievance routing & sub-division code from the 14-digit
+ * LESCO/PITC reference number.
+ */
+export function routeComplaintFromReference(
+  referenceNumber?: string,
+  disco = 'LESCO'
+): ComplaintRouting {
+  const digits = (referenceNumber || '').replace(/\D/g, '');
+  const subdivisionCode =
+    digits.length >= 7 ? `${disco} Sub-Div #${digits.slice(2, 7)}` : `${disco} Local Sub-Division`;
+  const primaryChannel: '118' | 'CCMS' | 'SDO' =
+    digits.length === 14 ? 'CCMS' : '118';
+
+  return {
+    primaryChannel,
+    subdivisionCode,
+    helpline: '118 (24/7 DISCO Helpline)',
+    smsCode: '8118 (SMS Complaint)',
+    ccmsPortal: 'https://ccms.pitc.com.pk (ccms@pitc.com.pk)',
+    qaEmail: 'QACCMS@PITC.COM.PK',
+    nepraPhone: '051-9207200 (nepra.org.pk)',
+    escalationLadder: [
+      'Step 1: Call 118 or file on CCMS Portal — ALWAYS save your complaint number',
+      `Step 2: Written application to SDO (${subdivisionCode}) with bill + CNIC + photos`,
+      'Step 3: Escalate to XEN / Head Q&A (QACCMS@PITC.COM.PK) if unresolved',
+      'Step 4: NEPRA Consumer Affairs (051-9207200) within 1 year of billing error',
+    ],
+    evidenceChecklist: [
+      'Dated photo of physical meter clearly showing present reading',
+      'Disputed bill copy + last 5–6 monthly bills + payment receipts',
+      'Photo of meter serial number plate',
+      'Copy of CNIC + 118/CCMS complaint number (request CSM 6.1.3 12-month meter snapshot)',
+    ],
+  };
+}
+
+/**
+ * Generates and downloads a formal complaint PDF letter using jsPDF.
+ * Uses clean Latin/Roman-Urdu + English formatting so jsPDF fonts render without tofu boxes.
+ */
+export async function generateComplaintPdf(
+  bill: BillRecord,
+  diagnosis: DetectiveDiagnosis,
+  routing: ComplaintRouting
+): Promise<string> {
+  const { jsPDF } = await import('jspdf');
+  const doc = new jsPDF({ unit: 'pt', format: 'a4' });
+  const margin = 48;
+  let y = 52;
+
+  const addLine = (text: string, size = 10.5, bold = false, gap = 16) => {
+    doc.setFont('helvetica', bold ? 'bold' : 'normal');
+    doc.setFontSize(size);
+    const wrapped = doc.splitTextToSize(text, 500);
+    doc.text(wrapped, margin, y);
+    y += wrapped.length * (size + 4) + (gap - 12);
+  };
+
+  addLine('ELECTRICITY BILL DISPUTE / REVISION APPLICATION', 14, true, 20);
+  addLine(`To: The Sub-Divisional Officer (SDO), ${routing.subdivisionCode}`, 11, true, 16);
+  addLine(`Channel: ${routing.primaryChannel} | Helpline: ${routing.helpline} | Portal: ccms.pitc.com.pk`, 9.5, false, 20);
+
+  addLine('Consumer & Bill Details (Verified via NEPRA S.R.O. 279(I)/2026):', 11, true, 14);
+  addLine(`- Reference Number: ${bill.referenceNumber || 'Not Provided'} (${bill.disco})`);
+  addLine(`- Billing Month: ${bill.month} | Due Date: ${bill.dueDate}`);
+  addLine(`- Readings: Previous ${bill.prevReading} -> Present ${bill.presentReading} (${bill.units} units)`);
+  addLine(`- Category & Load: ${bill.charges.effectiveCategory.toUpperCase()} | ${bill.sanctionedLoadKw} kW`);
+  addLine(`- Computed Total (NEPRA S.R.O. 279(I)/2026): Rs ${bill.total.toLocaleString('en-PK')}`);
+  if (bill.readingDays) {
+    addLine(`- Billed Days: ${bill.readingDays} days (NEPRA limit: <= 30 days)`);
+  }
+  if (bill.isEstimatedReading) {
+    addLine('- Reading Flag: ESTIMATED ("E") — actual meter verification requested');
+  }
+
+  y += 6;
+  addLine('Reason for Complaint (Detected Issues):', 11, true, 14);
+  const complaintCauses = diagnosis.causes.filter((c) => c.complaintWorthy);
+  const list = complaintCauses.length > 0 ? complaintCauses : diagnosis.causes;
+  if (list.length === 0) {
+    addLine('- Requesting verification of meter snapshot under CSM Clause 6.1.3.');
+  } else {
+    for (const c of list) {
+      addLine(`- ${c.title}: ${c.explanation} (Estimated impact: Rs ${c.rupeeImpact.toLocaleString('en-PK')})`);
+    }
+  }
+
+  y += 6;
+  addLine('Requested Action (under NEPRA Consumer Service Manual):', 11, true, 14);
+  addLine('1. Verify physical meter reading against the enclosed dated meter photograph.');
+  addLine('2. Provide meter reading snapshot record under CSM Clause 6.1.3 (retained 12 months).');
+  addLine('3. Issue a corrected/revised bill within 15 working days without late payment surcharge.');
+
+  y += 8;
+  addLine('Mandatory Evidence Checklist Attached:', 11, true, 14);
+  routing.evidenceChecklist.forEach((item, idx) => {
+    addLine(`${idx + 1}. ${item}`, 9.5);
+  });
+
+  y += 10;
+  addLine(`Escalation Path: ${routing.escalationLadder.join(' -> ')}`, 9, false, 14);
+  addLine('Generated by BijliBuddy (Educational & consumer guidance tool — verify figures against official DISCO bill).', 8.5);
+
+  const fileName = `BijliBuddy-Complaint-${bill.referenceNumber || bill.id}.pdf`;
+  doc.save(fileName);
+  return fileName;
+}
+
+/**
+ * Logs a filed complaint into localStorage Complaint Tracker and increments analytics.
+ */
+export function logComplaintToStore(
+  bill: BillRecord,
+  routing: ComplaintRouting
+): ComplaintRecord {
+  const store = loadStore();
+  const now = new Date().toISOString();
+  const complaintNumber = `BB-${Date.now().toString().slice(-6)}`;
+
+  const record: ComplaintRecord = {
+    id: `cmp-${Date.now()}`,
+    billId: bill.id,
+    complaintNumber,
+    channel: routing.primaryChannel,
+    status: 'filed',
+    nextStep: `Call ${routing.helpline} or submit on ${routing.ccmsPortal} with dated meter photo + CNIC`,
+    escalationStage: '118',
+    createdAt: now,
+    updatedAt: now,
+  };
+
+  saveStore({
+    ...store,
+    complaints: [record, ...store.complaints],
+    admin: {
+      ...store.admin,
+      analytics: {
+        ...store.admin.analytics,
+        lettersGenerated: store.admin.analytics.lettersGenerated + 1,
+      },
+    },
+  });
+
+  return record;
+}
