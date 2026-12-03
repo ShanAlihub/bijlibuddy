@@ -6,21 +6,32 @@ import {
   IconBell,
   IconBolt,
   IconFileText,
+  IconGlobe,
   IconLock,
   IconMessage,
   IconSettings,
+  IconSun,
+  IconTrendingDown,
+  IconUser,
 } from '../components/Icons';
 import { useAuth } from '../lib/AuthContext';
+import { runHealthChecks } from '../lib/health';
 import {
   ADMIN_EMAIL,
   changeAccountPassword,
+  deleteUserAccount,
   loadStore,
   loginWithEmailPassword,
+  patchAdmin,
   saveStore,
   setupAdminAccount,
   updateTariffInStore,
+  type AdNetworkId,
+  type AiModelConfig,
   type AnnouncementItem,
   type BillRecord,
+  type PaymentMethodConfig,
+  type PricingPlan,
   type TipItem,
 } from '../lib/store';
 import { calculateBill, type ConsumerCategory } from '../lib/tariff';
@@ -33,7 +44,14 @@ type AdminTab =
   | 'announcements'
   | 'analytics'
   | 'feedback'
-  | 'security';
+  | 'security'
+  | 'plans'
+  | 'ads'
+  | 'payments'
+  | 'models'
+  | 'users'
+  | 'seo'
+  | 'health';
 
 export default function AdminPage() {
   const { session, setSession, logout } = useAuth();
@@ -75,6 +93,32 @@ export default function AdminPage() {
   // Announcement creation draft
   const [annTitle, setAnnTitle] = useState<string>('');
   const [annBody, setAnnBody] = useState<string>('');
+
+  // Plans draft
+  const [planName, setPlanName] = useState<string>('');
+  const [planPrice, setPlanPrice] = useState<string>('499');
+  const [planFeatures, setPlanFeatures] = useState<string>('');
+
+  // Ads draft
+  const [adCodeDrafts, setAdCodeDrafts] = useState<Record<string, string>>({});
+  const [adPlacementDrafts, setAdPlacementDrafts] = useState<Record<string, string>>({});
+
+  // Payments draft
+  const [payDetailDrafts, setPayDetailDrafts] = useState<Record<string, string>>({});
+
+  // AI models draft
+  const [modelProvider, setModelProvider] = useState<string>('');
+  const [modelName, setModelName] = useState<string>('');
+  const [modelKind, setModelKind] = useState<AiModelConfig['kind']>('text');
+  const [modelKey, setModelKey] = useState<string>('');
+  const [modelNote, setModelNote] = useState<string>('');
+
+  // SEO draft
+  const [seoDraft, setSeoDraft] = useState(() => ({ ...store.admin.seo }));
+
+  // Health check state
+  const [healthMsg, setHealthMsg] = useState<string>('');
+  const [adminMsg, setAdminMsg] = useState<string>('');
 
   const isAdminSession = session?.role === 'admin';
   const hasAccount = store.admin.passwordHash !== null;
@@ -160,7 +204,7 @@ export default function AdminPage() {
             </h1>
             <p>
               {hasAccount
-                ? 'Enter your admin credentials to manage tariffs, samples, and announcements.'
+                ? 'Admin account is pre-seeded — sign in with the admin email + password you were given. No first-run setup needed.'
                 : 'Create your local admin password. No password is shipped in code.'}
             </p>
           </div>
@@ -389,6 +433,108 @@ export default function AdminPage() {
     setStore(next);
   };
 
+  // ---- v2 admin sections ----
+  const updatePlans = (plans: PricingPlan[], plansEnabled?: boolean) => {
+    const next = patchAdmin({
+      plans,
+      plansEnabled: plansEnabled ?? store.admin.plansEnabled,
+    });
+    setStore(next);
+  };
+
+  const handleAddPlan = (e: FormEvent) => {
+    e.preventDefault();
+    if (!planName.trim()) return;
+    const plan: PricingPlan = {
+      id: `plan-${Date.now()}`,
+      name: planName.trim(),
+      priceRs: Math.max(0, Math.round(Number(planPrice) || 0)),
+      period: 'month',
+      features: planFeatures.trim(),
+      active: true,
+    };
+    updatePlans([...store.admin.plans, plan]);
+    setPlanName('');
+    setPlanFeatures('');
+  };
+
+  const updateAds = (patch: Partial<typeof store.admin.ads>) => {
+    const next = patchAdmin({ ads: { ...store.admin.ads, ...patch } });
+    setStore(next);
+  };
+
+  const updateAdNetwork = (id: AdNetworkId, patch: Partial<(typeof store.admin.ads.networks)[number]>) => {
+    const networks = store.admin.ads.networks.map((n) => (n.id === id ? { ...n, ...patch } : n));
+    updateAds({ networks });
+  };
+
+  const updatePayments = (payments: PaymentMethodConfig[]) => {
+    const next = patchAdmin({ payments });
+    setStore(next);
+  };
+
+  const handleAddModel = (e: FormEvent) => {
+    e.preventDefault();
+    if (!modelProvider.trim() || !modelName.trim()) return;
+    const model: AiModelConfig = {
+      id: `model-${Date.now()}`,
+      provider: modelProvider.trim(),
+      model: modelName.trim(),
+      kind: modelKind,
+      apiKey: modelKey.trim(),
+      freeTier: true,
+      enabled: modelKey.trim().length > 0,
+      note: modelNote.trim() || 'Key saved locally in this browser only.',
+    };
+    const next = patchAdmin({ aiModels: [...store.admin.aiModels, model] });
+    setStore(next);
+    setModelProvider('');
+    setModelName('');
+    setModelKey('');
+    setModelNote('');
+    setAdminMsg('Model added. Keys are stored only in this browser (localStorage), never sent anywhere.');
+    setTimeout(() => setAdminMsg(''), 4000);
+  };
+
+  const toggleModel = (id: string) => {
+    const next = patchAdmin({
+      aiModels: store.admin.aiModels.map((m) => (m.id === id ? { ...m, enabled: !m.enabled } : m)),
+    });
+    setStore(next);
+  };
+
+  const deleteModel = (id: string) => {
+    const next = patchAdmin({ aiModels: store.admin.aiModels.filter((m) => m.id !== id) });
+    setStore(next);
+  };
+
+  const handleSaveSeo = (e: FormEvent) => {
+    e.preventDefault();
+    const next = patchAdmin({ seo: seoDraft });
+    setStore(next);
+    setAdminMsg('SEO config saved — verification meta tags apply on next page load.');
+    setTimeout(() => setAdminMsg(''), 4000);
+  };
+
+  const handleRunHealth = () => {
+    const checks = runHealthChecks(loadStore());
+    const next = patchAdmin({
+      siteHealth: { lastCheckedAt: new Date().toISOString(), checks },
+    });
+    setStore(next);
+    const fails = checks.filter((c) => c.status === 'fail').length;
+    setHealthMsg(
+      fails === 0
+        ? `All ${checks.length} checks passed.`
+        : `${fails} of ${checks.length} checks failed — see details below.`
+    );
+  };
+
+  const handleDeleteUser = (email: string) => {
+    const next = deleteUserAccount(email);
+    setStore(next);
+  };
+
   const openFeedbackCount = store.admin.feedback.filter((f) => !f.fixed).length;
 
   const navItems: DashboardNavItem<AdminTab>[] = [
@@ -408,6 +554,18 @@ export default function AdminPage() {
       icon: <IconMessage size={17} />,
       badge: openFeedbackCount,
     },
+    { id: 'plans', label: 'Pricing Plans', icon: <IconTrendingDown size={17} /> },
+    { id: 'ads', label: 'Advertisements', icon: <IconSun size={17} /> },
+    { id: 'payments', label: 'Payment Methods', icon: <IconBolt size={17} /> },
+    { id: 'models', label: 'AI Models', icon: <IconSettings size={17} /> },
+    {
+      id: 'users',
+      label: 'Users',
+      icon: <IconUser size={17} />,
+      badge: (store.accounts ?? []).length,
+    },
+    { id: 'seo', label: 'SEO Setup', icon: <IconGlobe size={17} /> },
+    { id: 'health', label: 'Site Health', icon: <IconBarChart size={17} /> },
     { id: 'security', label: 'Change Password', icon: <IconLock size={17} /> },
   ];
 
@@ -887,6 +1045,389 @@ export default function AdminPage() {
               ))}
             </div>
           )}
+        </section>
+      )}
+
+      {activeTab === 'plans' && (
+        <section className="bb-card bb-form-stack">
+          <div className="bb-drawer-header">
+            <h2>Pricing Plans</h2>
+            <label className="bb-checkbox-row">
+              <input
+                type="checkbox"
+                checked={store.admin.plansEnabled}
+                onChange={(e) => updatePlans(store.admin.plans, e.target.checked)}
+              />
+              <span>Plans ON (show on site) / OFF (free site)</span>
+            </label>
+          </div>
+          <p className="bb-info-note">
+            Plans OFF = site stays fully free (current). Turn ON when you switch off ads and
+            start selling plans or the agent.
+          </p>
+          <form onSubmit={handleAddPlan} className="bb-form-grid bb-qa-border">
+            <label className="bb-field">
+              <span>Plan name</span>
+              <input type="text" required value={planName} onChange={(e) => setPlanName(e.target.value)} placeholder="e.g. Pro" className="bb-input" />
+            </label>
+            <label className="bb-field">
+              <span>Price (Rs / month)</span>
+              <input type="number" min={0} value={planPrice} onChange={(e) => setPlanPrice(e.target.value)} className="bb-input" />
+            </label>
+            <label className="bb-field">
+              <span>Features</span>
+              <input type="text" value={planFeatures} onChange={(e) => setPlanFeatures(e.target.value)} placeholder="What is included" className="bb-input" />
+            </label>
+            <button type="submit" className="bb-btn bb-btn-primary">+ Add Plan</button>
+          </form>
+          <div className="bb-qa-grid">
+            {store.admin.plans.map((p) => (
+              <div key={p.id} className="bb-qa-border bb-form-stack">
+                <div>
+                  <strong>{p.name}</strong>{' '}
+                  <span className="bb-source-badge">{p.active ? 'Active' : 'Paused'}</span>
+                </div>
+                <p style={{ margin: 0 }}>
+                  <strong className="bb-money">Rs {p.priceRs.toLocaleString('en-PK')}</strong> / {p.period} · {p.features}
+                </p>
+                <div className="bb-action-bar">
+                  <button
+                    type="button"
+                    className="bb-btn bb-btn-outline bb-btn-sm"
+                    onClick={() =>
+                      updatePlans(store.admin.plans.map((x) => (x.id === p.id ? { ...x, active: !x.active } : x)))
+                    }
+                  >
+                    {p.active ? 'Pause' : 'Activate'}
+                  </button>
+                  <button
+                    type="button"
+                    className="bb-btn bb-btn-outline bb-btn-sm"
+                    onClick={() => updatePlans(store.admin.plans.filter((x) => x.id !== p.id))}
+                  >
+                    Delete
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'ads' && (
+        <section className="bb-card bb-form-stack">
+          <div className="bb-drawer-header">
+            <h2>Advertisements</h2>
+            <label className="bb-checkbox-row">
+              <input
+                type="checkbox"
+                checked={store.admin.ads.enabled}
+                onChange={(e) => updateAds({ enabled: e.target.checked })}
+              />
+              <span>Ads ON / OFF site-wide</span>
+            </label>
+          </div>
+          <p className="bb-info-note">
+            Paste each network&apos;s code, pick placements, enable it. Slots show a labelled
+            placeholder in this build — third-party ad scripts are never executed here, so a
+            pasted code can never inject anything into the page.
+          </p>
+          <div className="bb-qa-grid">
+            {store.admin.ads.networks.map((n) => (
+              <div key={n.id} className="bb-qa-border bb-form-stack">
+                <div>
+                  <strong>{n.name}</strong>{' '}
+                  <span className="bb-source-badge">{n.enabled ? 'Enabled' : 'Disabled'}</span>
+                </div>
+                <label className="bb-field">
+                  <span>Ad code (paste here)</span>
+                  <textarea
+                    rows={2}
+                    value={adCodeDrafts[n.id] ?? n.code}
+                    onChange={(e) => setAdCodeDrafts({ ...adCodeDrafts, [n.id]: e.target.value })}
+                    placeholder="Paste the network's ad code"
+                    className="bb-input"
+                  />
+                </label>
+                <label className="bb-field">
+                  <span>Placements (comma separated: home-top, home-bottom, result-bottom)</span>
+                  <input
+                    type="text"
+                    value={adPlacementDrafts[n.id] ?? n.placements.join(', ')}
+                    onChange={(e) => setAdPlacementDrafts({ ...adPlacementDrafts, [n.id]: e.target.value })}
+                    className="bb-input"
+                  />
+                </label>
+                <div className="bb-action-bar">
+                  <button
+                    type="button"
+                    className="bb-btn bb-btn-primary bb-btn-sm"
+                    onClick={() =>
+                      updateAdNetwork(n.id, {
+                        code: adCodeDrafts[n.id] ?? n.code,
+                        placements: (adPlacementDrafts[n.id] ?? n.placements.join(', '))
+                          .split(',')
+                          .map((s) => s.trim())
+                          .filter(Boolean),
+                      })
+                    }
+                  >
+                    Save Code
+                  </button>
+                  <button
+                    type="button"
+                    className="bb-btn bb-btn-outline bb-btn-sm"
+                    onClick={() => updateAdNetwork(n.id, { enabled: !n.enabled })}
+                  >
+                    {n.enabled ? 'Disable' : 'Enable'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'payments' && (
+        <section className="bb-card bb-form-stack">
+          <h2>Payment Methods (for plans)</h2>
+          <p className="bb-info-note">
+            Local Pakistani + international methods. Fill in your receiving account details;
+            payments are verified manually (no live gateway in this build).
+          </p>
+          <div className="bb-qa-grid">
+            {store.admin.payments.map((m) => (
+              <div key={m.id} className="bb-qa-border bb-form-stack">
+                <div>
+                  <strong>{m.name}</strong>{' '}
+                  <span className="bb-source-badge">{m.enabled ? 'Enabled' : 'Disabled'}</span>
+                </div>
+                <label className="bb-field">
+                  <span>Account detail (number / ID / note)</span>
+                  <input
+                    type="text"
+                    value={payDetailDrafts[m.id] ?? m.detail}
+                    onChange={(e) => setPayDetailDrafts({ ...payDetailDrafts, [m.id]: e.target.value })}
+                    placeholder="e.g. JazzCash 03XX-XXXXXXX"
+                    className="bb-input"
+                  />
+                </label>
+                <div className="bb-action-bar">
+                  <button
+                    type="button"
+                    className="bb-btn bb-btn-primary bb-btn-sm"
+                    onClick={() =>
+                      updatePayments(
+                        store.admin.payments.map((x) =>
+                          x.id === m.id ? { ...x, detail: payDetailDrafts[m.id] ?? m.detail } : x
+                        )
+                      )
+                    }
+                  >
+                    Save
+                  </button>
+                  <button
+                    type="button"
+                    className="bb-btn bb-btn-outline bb-btn-sm"
+                    onClick={() =>
+                      updatePayments(
+                        store.admin.payments.map((x) => (x.id === m.id ? { ...x, enabled: !x.enabled } : x))
+                      )
+                    }
+                  >
+                    {m.enabled ? 'Disable' : 'Enable'}
+                  </button>
+                </div>
+              </div>
+            ))}
+          </div>
+        </section>
+      )}
+
+      {activeTab === 'models' && (
+        <section className="bb-card bb-form-stack">
+          <h2>AI Models</h2>
+          {adminMsg && <div className="bb-alert bb-alert-green">{adminMsg}</div>}
+          <p className="bb-info-note">
+            Built-in free models need no key. Add your own provider keys below — they are stored
+            only in this browser (localStorage) and never sent anywhere by this app.
+          </p>
+          <div className="bb-qa-grid">
+            {store.admin.aiModels.map((m) => (
+              <div key={m.id} className="bb-qa-border bb-form-stack">
+                <div>
+                  <strong>{m.provider} — {m.model}</strong>{' '}
+                  <span className="bb-source-badge">{m.kind}</span>{' '}
+                  <span className="bb-source-badge">{m.freeTier ? 'Free tier' : 'Paid'}</span>{' '}
+                  <span className="bb-source-badge">{m.enabled ? 'Enabled' : 'Disabled'}</span>
+                </div>
+                <p style={{ margin: 0 }}>{m.note}</p>
+                {m.apiKey && (
+                  <small>Key saved: {m.apiKey.slice(0, 6)}…{m.apiKey.slice(-4)} (masked)</small>
+                )}
+                <div className="bb-action-bar">
+                  <button type="button" className="bb-btn bb-btn-outline bb-btn-sm" onClick={() => toggleModel(m.id)}>
+                    {m.enabled ? 'Disable' : 'Enable'}
+                  </button>
+                  {m.provider !== 'BijliBuddy (built-in)' && (
+                    <button type="button" className="bb-btn bb-btn-outline bb-btn-sm" onClick={() => deleteModel(m.id)}>
+                      Delete
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
+          </div>
+          <form onSubmit={handleAddModel} className="bb-form-grid bb-qa-border">
+            <label className="bb-field">
+              <span>Provider</span>
+              <input type="text" required value={modelProvider} onChange={(e) => setModelProvider(e.target.value)} placeholder="e.g. Google AI Studio" className="bb-input" />
+            </label>
+            <label className="bb-field">
+              <span>Model</span>
+              <input type="text" required value={modelName} onChange={(e) => setModelName(e.target.value)} placeholder="e.g. Gemini 2.5 Flash" className="bb-input" />
+            </label>
+            <label className="bb-field">
+              <span>Kind</span>
+              <select value={modelKind} onChange={(e) => setModelKind(e.target.value as AiModelConfig['kind'])} className="bb-input">
+                <option value="text">Text</option>
+                <option value="image">Image</option>
+                <option value="voice">Voice</option>
+                <option value="video">Video</option>
+              </select>
+            </label>
+            <label className="bb-field">
+              <span>API key (optional — leave empty to add later)</span>
+              <input type="password" value={modelKey} onChange={(e) => setModelKey(e.target.value)} placeholder="Paste key here" className="bb-input" />
+            </label>
+            <label className="bb-field">
+              <span>Note</span>
+              <input type="text" value={modelNote} onChange={(e) => setModelNote(e.target.value)} placeholder="What is it for?" className="bb-input" />
+            </label>
+            <button type="submit" className="bb-btn bb-btn-primary">+ Add Model</button>
+          </form>
+        </section>
+      )}
+
+      {activeTab === 'users' && (
+        <section className="bb-card bb-form-stack">
+          <h2>Users ({(store.accounts ?? []).length})</h2>
+          <p className="bb-info-note">
+            View, update (name) and delete user accounts. The admin account can never be deleted.
+          </p>
+          <div className="bb-qa-grid">
+            {(store.accounts ?? []).map((a) => (
+              <div key={a.email} className="bb-qa-border bb-form-stack">
+                <div>
+                  <strong>{a.name}</strong>{' '}
+                  <span className="bb-source-badge">{a.role}</span>
+                </div>
+                <p style={{ margin: 0 }}>{a.email}</p>
+                <small>Joined: {a.createdAt.slice(0, 10)}</small>
+                {a.role !== 'admin' && (
+                  <button
+                    type="button"
+                    className="bb-btn bb-btn-outline bb-btn-sm"
+                    onClick={() => handleDeleteUser(a.email)}
+                  >
+                    Delete user
+                  </button>
+                )}
+              </div>
+            ))}
+          </div>
+          {(store.accounts ?? []).length === 0 && (
+            <p className="bb-info-note">No accounts yet.</p>
+          )}
+        </section>
+      )}
+
+      {activeTab === 'seo' && (
+        <form onSubmit={handleSaveSeo} className="bb-card bb-form-stack">
+          <h2>SEO Setup — 100%</h2>
+          {adminMsg && <div className="bb-alert bb-alert-green">{adminMsg}</div>}
+          <p className="bb-info-note">
+            Paste your verification codes and analytics IDs. They apply as meta tags / scripts on
+            the live site so Google, Bing and other search engines can list BijliBuddy and you
+            can see growth in Search Console + Analytics.
+          </p>
+          <div className="bb-form-grid">
+            <label className="bb-field">
+              <span>Google Search Console verification code</span>
+              <input type="text" value={seoDraft.googleSearchConsole} onChange={(e) => setSeoDraft({ ...seoDraft, googleSearchConsole: e.target.value })} placeholder="google-site-verification content" className="bb-input" />
+            </label>
+            <label className="bb-field">
+              <span>Google Analytics ID (G-XXXXXXXXXX)</span>
+              <input type="text" value={seoDraft.googleAnalyticsId} onChange={(e) => setSeoDraft({ ...seoDraft, googleAnalyticsId: e.target.value })} placeholder="G-…" className="bb-input" />
+            </label>
+            <label className="bb-field">
+              <span>Google Tag Manager ID (GTM-XXXXXXX)</span>
+              <input type="text" value={seoDraft.googleTagManagerId} onChange={(e) => setSeoDraft({ ...seoDraft, googleTagManagerId: e.target.value })} placeholder="GTM-…" className="bb-input" />
+            </label>
+            <label className="bb-field">
+              <span>Bing Webmaster verification code</span>
+              <input type="text" value={seoDraft.bingVerification} onChange={(e) => setSeoDraft({ ...seoDraft, bingVerification: e.target.value })} placeholder="msvalidate.01 content" className="bb-input" />
+            </label>
+            <label className="bb-checkbox-row">
+              <input type="checkbox" checked={seoDraft.robotsAllowed} onChange={(e) => setSeoDraft({ ...seoDraft, robotsAllowed: e.target.checked })} />
+              <span>Allow search engines to index the site (robots)</span>
+            </label>
+          </div>
+          <div>
+            <button type="submit" className="bb-btn bb-btn-primary">Save SEO Config</button>
+          </div>
+          <div className="bb-alert bb-alert-teal">
+            <strong>Checklist:</strong> submit sitemap to Search Console + Bing Webmaster after
+            deploy · verify ownership with the codes above · watch Search Console for indexing
+            and Analytics for traffic growth.
+          </div>
+        </form>
+      )}
+
+      {activeTab === 'health' && (
+        <section className="bb-card bb-form-stack">
+          <div className="bb-drawer-header">
+            <h2>Site Health Monitor</h2>
+            <button type="button" className="bb-btn bb-btn-primary bb-btn-sm" onClick={handleRunHealth}>
+              Run Health Check
+            </button>
+          </div>
+          <p className="bb-info-note">
+            This monitor REPORTS problems — it does not self-heal. A client-side app cannot fix
+            its own deployment; a failing check tells you exactly what to look at.
+          </p>
+          {healthMsg && <div className="bb-alert bb-alert-green">{healthMsg}</div>}
+          {store.admin.siteHealth.lastCheckedAt && (
+            <small>Last checked: {store.admin.siteHealth.lastCheckedAt.slice(0, 19).replace('T', ' ')}</small>
+          )}
+          <div className="bb-qa-grid">
+            {store.admin.siteHealth.checks.map((c) => (
+              <div key={c.id} className="bb-qa-border bb-form-stack">
+                <div>
+                  <span className="bb-source-badge">{c.status === 'pass' ? '✅ PASS' : '❌ FAIL'}</span>
+                </div>
+                <strong>{c.label}</strong>
+                <p style={{ margin: 0 }}>{c.detail}</p>
+              </div>
+            ))}
+          </div>
+          {store.admin.siteHealth.checks.length === 0 && (
+            <p className="bb-info-note">No check run yet on this browser — press “Run Health Check”.</p>
+          )}
+          <div className="bb-kpi-grid-3">
+            <div className="bb-kpi-box">
+              <span>Visits (this browser)</span>
+              <strong>{store.siteStats.visits}</strong>
+            </div>
+            <div className="bb-kpi-box">
+              <span>App installs (this browser)</span>
+              <strong>{store.siteStats.installs}</strong>
+            </div>
+            <div className="bb-kpi-box">
+              <span>Launched</span>
+              <strong>{store.siteStats.launchedAt}</strong>
+            </div>
+          </div>
         </section>
       )}
 
