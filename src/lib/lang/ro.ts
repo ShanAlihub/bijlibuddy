@@ -21,7 +21,7 @@ export const RO_PACK: LanguagePack = {
     title: 'BijliBuddy',
     tagline: 'Bill samjho, bill ghatao.',
     subtitle:
-      'Apne LESCO bill ki photo lagayein ya 14-digit reference number dalein. 6 agents aap ko ek ek rupay ka hisab samjhayein ge, bill barhne ki wajah dhoondein ge, aur agle mahine ki bachat ka plan banayein ge.',
+      'NEPRA rules ke mutabiq ek ek rupay ka hisab dekhein aur 200-unit protected slab bachayein.',
     ctaPrimary: 'Apna bill check karo',
     ctaSample: 'Sample bill try karo',
     ctaAsk: 'Website par chat karein (Ask Crew)',

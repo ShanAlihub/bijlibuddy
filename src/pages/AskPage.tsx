@@ -118,27 +118,31 @@ export default function AskPage() {
         </section>
       )}
 
-      <section className="bb-section">
-        <h2 className="bb-section-title">📞 {pack.ask.scenariosTitle}</h2>
-        <div className="bb-qa-grid">
-          {(result.scenarios.length > 0 ? result.scenarios : WAPDA_SCENARIOS).map((sc) => (
-            <article key={sc.id} className="bb-card bb-scenario-card">
-              <h3>{sc.title}</h3>
-              <p className="bb-caller-quote">“{sc.caller}”</p>
-              <ul>
-                {sc.mustDo.map((step) => (
-                  <li key={step}>✓ {step}</li>
-                ))}
-              </ul>
-              <div className="bb-must-not">
-                <strong>Avoid saying:</strong> {sc.mustNotSay}
-              </div>
-              <small>
-                <strong>Outcome:</strong> {sc.outcome}
-              </small>
-            </article>
-          ))}
-        </div>
+      <section className="bb-card">
+        <details className="bb-details-card" style={{ border: 0, padding: 0 }}>
+          <summary className="bb-all-qa-summary">
+            6 Real WAPDA Call Scenarios
+          </summary>
+          <div className="bb-qa-grid bb-mt">
+            {(result.scenarios.length > 0 ? result.scenarios : WAPDA_SCENARIOS).map((sc) => (
+              <article key={sc.id} className="bb-qa-border bb-scenario-card">
+                <h3>{sc.title}</h3>
+                <p className="bb-caller-quote">“{sc.caller}”</p>
+                <ul>
+                  {sc.mustDo.map((step) => (
+                    <li key={step}>✓ {step}</li>
+                  ))}
+                </ul>
+                <div className="bb-must-not">
+                  <strong>Avoid saying:</strong> {sc.mustNotSay}
+                </div>
+                <small>
+                  <strong>Outcome:</strong> {sc.outcome}
+                </small>
+              </article>
+            ))}
+          </div>
+        </details>
       </section>
 
       <section className="bb-card">

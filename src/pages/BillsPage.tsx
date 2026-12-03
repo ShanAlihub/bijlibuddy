@@ -49,10 +49,8 @@ export default function BillsPage() {
   return (
     <div className="bb-page bb-fade-in">
       <div className="bb-page-header">
-        <h1>📊 My Bills — Monthly Dashboard</h1>
-        <p>
-          Monthly management loop: track every checked bill, protected streak, and cumulative rupees saved.
-        </p>
+        <h1>My Bills</h1>
+        <p>Track checked bills, protected status streak, and estimated rupee savings.</p>
       </div>
 
       <section className="bb-kpi-grid-3">

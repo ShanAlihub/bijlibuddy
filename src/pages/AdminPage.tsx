@@ -1,8 +1,23 @@
 import { useMemo, useState, type FormEvent } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
+import DashboardShell, { type DashboardNavItem } from '../components/DashboardShell';
 import {
-  hashPassword,
+  IconBarChart,
+  IconBell,
+  IconBolt,
+  IconFileText,
+  IconLock,
+  IconMessage,
+  IconSettings,
+} from '../components/Icons';
+import { useAuth } from '../lib/AuthContext';
+import {
+  ADMIN_EMAIL,
+  changeAccountPassword,
   loadStore,
+  loginWithEmailPassword,
   saveStore,
+  setupAdminAccount,
   updateTariffInStore,
   type AnnouncementItem,
   type BillRecord,
@@ -20,18 +35,14 @@ type AdminTab =
   | 'feedback'
   | 'security';
 
-const LOCKOUT_MAX_ATTEMPTS = 5;
-const LOCKOUT_WINDOW_MS = 15 * 60 * 1000;
-
 export default function AdminPage() {
+  const { session, setSession, logout } = useAuth();
+  const navigate = useNavigate();
   const [store, setStore] = useState(() => loadStore());
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [activeTab, setActiveTab] = useState<AdminTab>('tariff');
 
   // Setup & Login form state
-  const [emailInput, setEmailInput] = useState<string>(
-    store.admin.email || 'gshan0909ali@gmail.com'
-  );
+  const [emailInput, setEmailInput] = useState<string>(store.admin.email || ADMIN_EMAIL);
   const [passwordInput, setPasswordInput] = useState<string>('');
   const [confirmPasswordInput, setConfirmPasswordInput] = useState<string>('');
   const [authError, setAuthError] = useState<string>('');
@@ -65,9 +76,9 @@ export default function AdminPage() {
   const [annTitle, setAnnTitle] = useState<string>('');
   const [annBody, setAnnBody] = useState<string>('');
 
+  const isAdminSession = session?.role === 'admin';
   const hasAccount = store.admin.passwordHash !== null;
-  const now = Date.now();
-  const isLockedOut = Boolean(store.admin.lockedUntil && store.admin.lockedUntil > now);
+  const isLockedOut = Boolean(store.admin.lockedUntil && store.admin.lockedUntil > Date.now());
 
   const previewBefore = useMemo(
     () =>
@@ -90,188 +101,123 @@ export default function AdminPage() {
   const handleFirstRunSetup = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    if (!emailInput.includes('@')) {
-      setAuthError('Enter a valid admin email.');
-      return;
-    }
-    if (passwordInput.length < 12) {
-      setAuthError('Password must be at least 12 characters.');
-      return;
-    }
     if (passwordInput !== confirmPasswordInput) {
       setAuthError('Passwords do not match.');
       return;
     }
-
-    const digest = await hashPassword(passwordInput);
-    const current = loadStore();
-    const updated = {
-      ...current,
-      admin: {
-        ...current.admin,
-        email: emailInput.trim(),
-        passwordHash: digest,
-        failedLoginAttempts: 0,
-        lockedUntil: null,
-      },
-    };
-    saveStore(updated);
-    setStore(updated);
+    const res = await setupAdminAccount(emailInput, passwordInput);
+    if (!res.ok || !res.session) {
+      setAuthError(res.message);
+      return;
+    }
+    if (res.store) setStore(res.store);
     setPasswordInput('');
     setConfirmPasswordInput('');
-    setIsAuthenticated(true);
+    setSession(res.session);
   };
 
   const handleLogin = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError('');
-    const current = loadStore();
-
-    if (current.admin.lockedUntil && current.admin.lockedUntil > Date.now()) {
-      const minsLeft = Math.ceil((current.admin.lockedUntil - Date.now()) / 60000);
-      setAuthError(`Too many failed attempts. Locked for ~${minsLeft} minute(s).`);
+    const res = await loginWithEmailPassword(emailInput, passwordInput);
+    if (res.store) setStore(res.store);
+    if (!res.ok || !res.session || res.session.role !== 'admin') {
+      setAuthError(res.ok ? 'Please sign in with the admin email.' : res.message);
       return;
     }
-
-    const digest = await hashPassword(passwordInput);
-    const emailMatches =
-      emailInput.trim().toLowerCase() === current.admin.email.trim().toLowerCase();
-    const hashMatches = digest === current.admin.passwordHash;
-
-    if (!emailMatches || !hashMatches) {
-      const nextAttempts = (current.admin.failedLoginAttempts ?? 0) + 1;
-      const lockedUntil =
-        nextAttempts >= LOCKOUT_MAX_ATTEMPTS ? Date.now() + LOCKOUT_WINDOW_MS : null;
-      const updated = {
-        ...current,
-        admin: {
-          ...current.admin,
-          failedLoginAttempts: lockedUntil ? 0 : nextAttempts,
-          lockedUntil,
-        },
-      };
-      saveStore(updated);
-      setStore(updated);
-      setAuthError(
-        lockedUntil
-          ? 'Too many failed attempts. Account locked for 15 minutes.'
-          : 'Invalid credentials.'
-      );
-      return;
-    }
-
-    const updated = {
-      ...current,
-      admin: { ...current.admin, failedLoginAttempts: 0, lockedUntil: null },
-    };
-    saveStore(updated);
-    setStore(updated);
     setPasswordInput('');
-    setIsAuthenticated(true);
+    setSession(res.session);
   };
 
   const handleChangePassword = async (e: FormEvent) => {
     e.preventDefault();
     setAuthError('');
     setAuthSuccess('');
-    const oldDigest = await hashPassword(oldPw);
-    if (oldDigest !== store.admin.passwordHash) {
-      setAuthError('Current password is incorrect.');
-      return;
-    }
-    if (newPw.length < 12) {
-      setAuthError('New password must be at least 12 characters.');
-      return;
-    }
     if (newPw !== newPwConfirm) {
       setAuthError('New passwords do not match.');
       return;
     }
-    const newDigest = await hashPassword(newPw);
-    const current = loadStore();
-    const updated = {
-      ...current,
-      admin: { ...current.admin, passwordHash: newDigest },
-    };
-    saveStore(updated);
-    setStore(updated);
+    const res = await changeAccountPassword(store.admin.email, 'admin', oldPw, newPw);
+    if (!res.ok) {
+      setAuthError(res.message);
+      return;
+    }
+    if (res.store) setStore(res.store);
     setOldPw('');
     setNewPw('');
     setNewPwConfirm('');
-    setAuthSuccess('Admin password updated (SHA-256 hash stored locally).');
+    setAuthSuccess(res.message);
   };
 
-  if (!isAuthenticated) {
+  if (!isAdminSession) {
     return (
       <div className="bb-page bb-fade-in">
-        <div className="bb-page-header">
-          <h1>⚙️ Local settings (admin)</h1>
-          <p>
-            {hasAccount
-              ? 'Login to your local browser tariff & sample-bill settings.'
-              : 'First-run setup: create your local settings account. No password is shipped in code.'}
-          </p>
-        </div>
+        <div className="bb-auth-shell">
+          <div className="bb-page-header" style={{ textAlign: 'center', alignItems: 'center' }}>
+            <h1>
+              <IconLock size={22} />
+              <span>{hasAccount ? 'Admin Sign In' : 'First-Run Admin Setup'}</span>
+            </h1>
+            <p>
+              {hasAccount
+                ? 'Enter your admin credentials to manage tariffs, samples, and announcements.'
+                : 'Create your local admin password. No password is shipped in code.'}
+            </p>
+          </div>
 
-        <div className="bb-alert bb-alert-teal">
-          ℹ️ Stored only in this browser (localStorage) — this is device settings, not a security boundary.
-        </div>
+          <form
+            onSubmit={hasAccount ? (e) => void handleLogin(e) : (e) => void handleFirstRunSetup(e)}
+            className="bb-card bb-form-stack"
+          >
+            {authError && <div className="bb-alert bb-alert-danger">{authError}</div>}
+            {isLockedOut && !authError && (
+              <div className="bb-alert bb-alert-danger">
+                Login temporarily locked due to failed attempts. Please wait 15 minutes.
+              </div>
+            )}
 
-        <form
-          onSubmit={hasAccount ? (e) => void handleLogin(e) : (e) => void handleFirstRunSetup(e)}
-          className="bb-card bb-form-stack"
-          style={{ maxWidth: '520px' }}
-        >
-          <h2>{hasAccount ? 'Admin Login' : 'Create Admin Account'}</h2>
-
-          {authError && <div className="bb-alert bb-alert-danger">{authError}</div>}
-          {isLockedOut && !authError && (
-            <div className="bb-alert bb-alert-danger">
-              Login temporarily locked due to failed attempts. Please wait 15 minutes.
-            </div>
-          )}
-
-          <label className="bb-field">
-            <span>Admin Email</span>
-            <input
-              type="email"
-              required
-              value={emailInput}
-              onChange={(e) => setEmailInput(e.target.value)}
-              className="bb-input"
-            />
-          </label>
-
-          <label className="bb-field">
-            <span>{hasAccount ? 'Password' : 'Password (min 12 characters)'}</span>
-            <input
-              type="password"
-              required
-              minLength={hasAccount ? 1 : 12}
-              value={passwordInput}
-              onChange={(e) => setPasswordInput(e.target.value)}
-              className="bb-input"
-            />
-          </label>
-
-          {!hasAccount && (
             <label className="bb-field">
-              <span>Confirm Password</span>
+              <span>Admin Email</span>
               <input
-                type="password"
+                type="email"
                 required
-                minLength={12}
-                value={confirmPasswordInput}
-                onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                value={emailInput}
+                onChange={(e) => setEmailInput(e.target.value)}
                 className="bb-input"
               />
             </label>
-          )}
 
-          <button type="submit" className="bb-btn bb-btn-primary">
-            {hasAccount ? '🔓 Login to Admin' : '🛡️ Create Admin Account'}
-          </button>
-        </form>
+            <label className="bb-field">
+              <span>{hasAccount ? 'Password' : 'Password (min 12 characters)'}</span>
+              <input
+                type="password"
+                required
+                minLength={hasAccount ? 1 : 12}
+                value={passwordInput}
+                onChange={(e) => setPasswordInput(e.target.value)}
+                className="bb-input"
+              />
+            </label>
+
+            {!hasAccount && (
+              <label className="bb-field">
+                <span>Confirm Password</span>
+                <input
+                  type="password"
+                  required
+                  minLength={12}
+                  value={confirmPasswordInput}
+                  onChange={(e) => setConfirmPasswordInput(e.target.value)}
+                  className="bb-input"
+                />
+              </label>
+            )}
+
+            <button type="submit" className="bb-btn bb-btn-primary bb-btn-full">
+              {hasAccount ? 'Sign in to Admin Panel' : 'Create Admin Account'}
+            </button>
+          </form>
+        </div>
       </div>
     );
   }
@@ -279,7 +225,7 @@ export default function AdminPage() {
   const handleSaveTariff = () => {
     const next = updateTariffInStore(loadStore(), tariffDraft);
     setStore(next);
-    setTariffSavedMsg('Tariff table saved! All calculators and sample bills updated immediately.');
+    setTariffSavedMsg('Tariff table saved! All calculators and sample bills updated.');
     setTimeout(() => setTariffSavedMsg(''), 3500);
   };
 
@@ -443,65 +389,67 @@ export default function AdminPage() {
     setStore(next);
   };
 
+  const openFeedbackCount = store.admin.feedback.filter((f) => !f.fixed).length;
+
+  const navItems: DashboardNavItem<AdminTab>[] = [
+    { id: 'tariff', label: 'Tariff Editor', icon: <IconSettings size={17} /> },
+    {
+      id: 'samples',
+      label: 'Sample Bills',
+      icon: <IconBolt size={17} />,
+      badge: store.admin.sampleBills.length,
+    },
+    { id: 'tips', label: 'Savings Tips', icon: <IconFileText size={17} /> },
+    { id: 'announcements', label: 'Announcements', icon: <IconBell size={17} /> },
+    { id: 'analytics', label: 'Analytics', icon: <IconBarChart size={17} /> },
+    {
+      id: 'feedback',
+      label: 'Feedback Inbox',
+      icon: <IconMessage size={17} />,
+      badge: openFeedbackCount,
+    },
+    { id: 'security', label: 'Change Password', icon: <IconLock size={17} /> },
+  ];
+
   return (
-    <div className="bb-page bb-fade-in">
-      <div className="bb-drawer-header">
-        <div>
-          <h1>⚙️ Local settings (admin)</h1>
-          <small>Logged in as {store.admin.email} · Stored locally in browser · Changes apply immediately</small>
-        </div>
-        <button
-          type="button"
-          className="bb-btn bb-btn-outline"
-          onClick={() => setIsAuthenticated(false)}
-        >
-          🚪 Logout
-        </button>
-      </div>
-
-      <div className="bb-tabs" role="tablist">
-        {(
-          [
-            ['tariff', '🧮 Tariff Editor'],
-            ['samples', '⚡ Sample Bills'],
-            ['tips', '💡 Tips'],
-            ['announcements', '📢 Announcements'],
-            ['analytics', '📊 Analytics'],
-            ['feedback', `🚩 Feedback (${store.admin.feedback.filter((f) => !f.fixed).length})`],
-            ['security', '🔐 Security'],
-          ] as [AdminTab, string][]
-        ).map(([key, label]) => (
-          <button
-            key={key}
-            type="button"
-            className={`bb-tab-btn ${activeTab === key ? 'is-active' : ''}`}
-            onClick={() => setActiveTab(key)}
-          >
-            {label}
-          </button>
-        ))}
-      </div>
-
+    <DashboardShell
+      title="Admin Console"
+      subtitle={store.admin.email}
+      roleBadge="Admin"
+      items={navItems}
+      activeId={activeTab}
+      onSelect={setActiveTab}
+      onLogout={() => {
+        logout();
+        navigate('/');
+      }}
+      headerActions={
+        <Link to="/" className="bb-btn bb-btn-outline bb-btn-sm">
+          View Public Site
+        </Link>
+      }
+    >
       {activeTab === 'tariff' && (
         <section className="bb-card bb-form-stack">
           <div className="bb-drawer-header">
-            <h2>Tariff Table Editor</h2>
+            <h2>Live Tariff Schedule</h2>
             <div className="bb-action-bar">
-              <button type="button" className="bb-btn bb-btn-primary" onClick={handleSaveTariff}>
-                💾 Save Live Tariff
+              <button type="button" className="bb-btn bb-btn-primary bb-btn-sm" onClick={handleSaveTariff}>
+                Save Live Tariff
               </button>
-              <button type="button" className="bb-btn bb-btn-outline" onClick={handleResetTariff}>
-                ↺ Reset to NEPRA Defaults
+              <button type="button" className="bb-btn bb-btn-outline bb-btn-sm" onClick={handleResetTariff}>
+                Reset Defaults
               </button>
             </div>
           </div>
 
-          {tariffSavedMsg && <div className="bb-alert bb-alert-green">✅ {tariffSavedMsg}</div>}
+          {tariffSavedMsg && <div className="bb-alert bb-alert-green">{tariffSavedMsg}</div>}
 
           <div className="bb-alert bb-alert-teal">
             <strong>Live 300-Unit Unprotected Preview (1 kW):</strong> Stored:{' '}
-            <strong>Rs {previewBefore.total.toLocaleString('en-PK')}</strong> → Draft:{' '}
-            <strong>Rs {previewAfter.total.toLocaleString('en-PK')}</strong>
+            <strong className="bb-money">Rs {previewBefore.total.toLocaleString('en-PK')}</strong>{' '}
+            → Draft:{' '}
+            <strong className="bb-money">Rs {previewAfter.total.toLocaleString('en-PK')}</strong>
           </div>
 
           <div className="bb-form-grid">
@@ -568,7 +516,7 @@ export default function AdminPage() {
               />
             </label>
             <label className="bb-field">
-              <span>GST Rate (e.g. 0.18 = 18%)</span>
+              <span>GST Rate (0.18 = 18%)</span>
               <input
                 type="number"
                 step="0.01"
@@ -580,7 +528,7 @@ export default function AdminPage() {
               />
             </label>
             <label className="bb-field">
-              <span>Electricity Duty Rate (0 for Punjab domestic)</span>
+              <span>Electricity Duty Rate (0 Punjab)</span>
               <input
                 type="number"
                 step="0.001"
@@ -595,7 +543,7 @@ export default function AdminPage() {
               />
             </label>
             <label className="bb-field">
-              <span>Debt Surcharge (Unprotected Rs/unit)</span>
+              <span>Debt Surcharge (Unprotected Rs/u)</span>
               <input
                 type="number"
                 step="0.01"
@@ -614,7 +562,7 @@ export default function AdminPage() {
             </label>
           </div>
 
-          <h3>Unprotected Slabs (Rate Rs/unit &amp; Fixed Charge Rs/kW)</h3>
+          <h3 style={{ margin: '0.5rem 0 0' }}>Unprotected Slabs</h3>
           <div className="bb-form-grid">
             {tariffDraft.unprotectedSlabs.map((slab, idx) => (
               <div key={slab.id} className="bb-qa-border">
@@ -660,7 +608,6 @@ export default function AdminPage() {
 
       {activeTab === 'samples' && (
         <section className="bb-card bb-form-stack">
-          <h2>Sample Bills Manager ({store.admin.sampleBills.length})</h2>
           <form onSubmit={handleAddSample} className="bb-form-grid bb-qa-border">
             <label className="bb-field">
               <span>Label</span>
@@ -709,7 +656,7 @@ export default function AdminPage() {
                 checked={newSampleEst}
                 onChange={(e) => setNewSampleEst(e.target.checked)}
               />
-              <span>Estimated Reading ("E")</span>
+              <span>Estimated Reading (&quot;E&quot;)</span>
             </label>
             <button type="submit" className="bb-btn bb-btn-primary">
               + Add Sample Bill
@@ -718,19 +665,24 @@ export default function AdminPage() {
 
           <div className="bb-qa-grid">
             {store.admin.sampleBills.map((sb) => (
-              <div key={sb.id} className="bb-qa-border">
+              <div key={sb.id} className="bb-qa-border bb-form-stack">
                 <strong>{sb.label}</strong>
-                <p>
+                <p style={{ margin: 0 }}>
                   {sb.units} units · {sb.category} · {sb.sanctionedLoadKw} kW ·{' '}
-                  <strong>Rs {sb.total.toLocaleString('en-PK')}</strong>
+                  <strong className="bb-money">Rs {sb.total.toLocaleString('en-PK')}</strong>
                 </p>
-                <button
-                  type="button"
-                  className="bb-btn bb-btn-outline"
-                  onClick={() => handleDeleteSample(sb.id)}
-                >
-                  🗑️ Delete
-                </button>
+                <div className="bb-action-bar">
+                  <Link to={`/result/${sb.id}`} className="bb-btn bb-btn-outline bb-btn-sm">
+                    Open
+                  </Link>
+                  <button
+                    type="button"
+                    className="bb-btn bb-btn-outline bb-btn-sm"
+                    onClick={() => handleDeleteSample(sb.id)}
+                  >
+                    Delete
+                  </button>
+                </div>
               </div>
             ))}
           </div>
@@ -739,7 +691,6 @@ export default function AdminPage() {
 
       {activeTab === 'tips' && (
         <section className="bb-card bb-form-stack">
-          <h2>Savings Tips Library</h2>
           <form onSubmit={handleAddTip} className="bb-form-grid bb-qa-border">
             <label className="bb-field">
               <span>Tip (English)</span>
@@ -785,15 +736,15 @@ export default function AdminPage() {
 
           <div className="bb-qa-grid">
             {store.admin.tips.map((t) => (
-              <div key={t.id} className="bb-qa-border">
+              <div key={t.id} className="bb-qa-border bb-form-stack">
                 <strong>{t.titleEn}</strong>
-                <p>{t.titleRo}</p>
+                <p style={{ margin: 0 }}>{t.titleRo}</p>
                 <button
                   type="button"
-                  className="bb-btn bb-btn-outline"
+                  className="bb-btn bb-btn-outline bb-btn-sm"
                   onClick={() => handleDeleteTip(t.id)}
                 >
-                  🗑️ Delete
+                  Delete
                 </button>
               </div>
             ))}
@@ -803,7 +754,6 @@ export default function AdminPage() {
 
       {activeTab === 'announcements' && (
         <section className="bb-card bb-form-stack">
-          <h2>Home Announcements Strip</h2>
           <form onSubmit={handleAddAnnouncement} className="bb-form-grid bb-qa-border">
             <label className="bb-field">
               <span>Title</span>
@@ -831,23 +781,26 @@ export default function AdminPage() {
 
           <div className="bb-qa-grid">
             {store.admin.announcements.map((a) => (
-              <div key={a.id} className="bb-qa-border">
-                <strong>{a.title}</strong> ({a.active ? 'Active' : 'Paused'})
-                <p>{a.body}</p>
+              <div key={a.id} className="bb-qa-border bb-form-stack">
+                <div>
+                  <strong>{a.title}</strong>{' '}
+                  <span className="bb-source-badge">{a.active ? 'Active' : 'Paused'}</span>
+                </div>
+                <p style={{ margin: 0 }}>{a.body}</p>
                 <div className="bb-action-bar">
                   <button
                     type="button"
-                    className="bb-btn bb-btn-outline"
+                    className="bb-btn bb-btn-outline bb-btn-sm"
                     onClick={() => toggleAnnouncement(a.id)}
                   >
-                    {a.active ? '⏸ Pause' : '▶ Activate'}
+                    {a.active ? 'Pause' : 'Activate'}
                   </button>
                   <button
                     type="button"
-                    className="bb-btn bb-btn-outline"
+                    className="bb-btn bb-btn-outline bb-btn-sm"
                     onClick={() => deleteAnnouncement(a.id)}
                   >
-                    🗑️ Delete
+                    Delete
                   </button>
                 </div>
               </div>
@@ -858,53 +811,42 @@ export default function AdminPage() {
 
       {activeTab === 'analytics' && (
         <section className="bb-card bb-form-stack">
-          <h2>Live Analytics (Real Store Counters)</h2>
           <div className="bb-kpi-grid-3">
-            <div className="bb-qa-border">
+            <div className="bb-kpi-box">
               <span>Bills Checked</span>
-              <div>
-                <strong>{store.admin.analytics.billsChecked}</strong>
-              </div>
+              <strong>{store.admin.analytics.billsChecked}</strong>
             </div>
-            <div className="bb-qa-border">
+            <div className="bb-kpi-box">
               <span>Plans Made</span>
-              <div>
-                <strong>{store.admin.analytics.plansMade}</strong>
-              </div>
+              <strong>{store.admin.analytics.plansMade}</strong>
             </div>
-            <div className="bb-qa-border">
-              <span>Complaint Letters Generated</span>
-              <div>
-                <strong>{store.admin.analytics.lettersGenerated}</strong>
-              </div>
+            <div className="bb-kpi-box">
+              <span>Complaint Letters</span>
+              <strong>{store.admin.analytics.lettersGenerated}</strong>
             </div>
-            <div className="bb-qa-border">
-              <span>Solar Quotes Saved</span>
-              <div>
-                <strong>{store.admin.analytics.solarQuotes}</strong>
-              </div>
+            <div className="bb-kpi-box">
+              <span>Solar Quotes</span>
+              <strong>{store.admin.analytics.solarQuotes}</strong>
             </div>
-            <div className="bb-qa-border">
+            <div className="bb-kpi-box">
               <span>Users</span>
-              <div>
-                <strong>{store.admin.analytics.users}</strong>
-              </div>
+              <strong>{store.admin.analytics.users}</strong>
             </div>
-            <div className="bb-qa-border">
+            <div className="bb-kpi-box">
               <span>Monthly Usage</span>
               <div>
                 {Object.entries(store.admin.analytics.monthlyUsage).map(([month, count]) => (
                   <div key={month}>
-                    <strong>{month}:</strong> {count} bill(s)
+                    <strong>{month}:</strong> {count}
                   </div>
                 ))}
               </div>
             </div>
           </div>
 
-          <h3>Top Crew Questions Asked</h3>
+          <h3>Top Crew Questions</h3>
           {store.admin.analytics.topQuestions.length === 0 ? (
-            <p>No questions asked yet on /ask.</p>
+            <p className="bb-info-note">No questions logged yet on /ask.</p>
           ) : (
             <ul>
               {store.admin.analytics.topQuestions.map((tq) => (
@@ -919,28 +861,27 @@ export default function AdminPage() {
 
       {activeTab === 'feedback' && (
         <section className="bb-card bb-form-stack">
-          <h2>OCR Correction &amp; Feedback Inbox</h2>
           {store.admin.feedback.length === 0 ? (
-            <p>No OCR misread reports logged yet.</p>
+            <p className="bb-info-note">No OCR misread reports logged yet.</p>
           ) : (
             <div className="bb-qa-grid">
               {store.admin.feedback.map((fb) => (
-                <div key={fb.id} className="bb-qa-border">
-                  <span className="bb-source-badge">{fb.fixed ? 'Fixed' : 'Open'}</span>
-                  <p>
+                <div key={fb.id} className="bb-qa-border bb-form-stack">
+                  <div>
+                    <span className="bb-source-badge">{fb.fixed ? 'Fixed' : 'Open'}</span>
+                  </div>
+                  <p style={{ margin: 0 }}>
                     <strong>{fb.field}</strong>: OCR={fb.ocrValue} → User={fb.correctedValue}
                   </p>
                   <small>{fb.note}</small>
                   {!fb.fixed && (
-                    <div style={{ marginTop: '0.5rem' }}>
-                      <button
-                        type="button"
-                        className="bb-btn bb-btn-primary"
-                        onClick={() => markFeedbackFixed(fb.id)}
-                      >
-                        ✅ Mark Fixed
-                      </button>
-                    </div>
+                    <button
+                      type="button"
+                      className="bb-btn bb-btn-primary bb-btn-sm"
+                      onClick={() => markFeedbackFixed(fb.id)}
+                    >
+                      Mark Fixed
+                    </button>
                   )}
                 </div>
               ))}
@@ -988,10 +929,10 @@ export default function AdminPage() {
             />
           </label>
           <button type="submit" className="bb-btn bb-btn-primary">
-            🔐 Update Password
+            Update Password
           </button>
         </form>
       )}
-    </div>
+    </DashboardShell>
   );
 }
