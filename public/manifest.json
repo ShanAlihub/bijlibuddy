@@ -1,0 +1,17 @@
+{
+  "name": "BijliBuddy — Apna Bijli Bill Agent",
+  "short_name": "BijliBuddy",
+  "description": "Bill samjho, bill ghatao. Deterministic NEPRA electricity bill analyzer & 6-agent crew.",
+  "start_url": "./",
+  "display": "standalone",
+  "background_color": "#f4faf6",
+  "theme_color": "#0f5132",
+  "icons": [
+    {
+      "src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Ccircle cx='32' cy='32' r='30' fill='%230f5132' stroke='%23f59e0b' stroke-width='4'/%3E%3Cpath d='M36 12L19 35h11l-4 17 17-23H32l4-17z' fill='%23fef08a'/%3E%3C/svg%3E",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any"
+    }
+  ]
+}
