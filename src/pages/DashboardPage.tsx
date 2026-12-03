@@ -15,6 +15,7 @@ import type { LaunchLanguage } from '../lib/i18n';
 import { downloadReminderIcs } from '../lib/ics';
 import { computeSolarAnalysis } from '../lib/solar';
 import {
+  changeAccountEmail,
   changeAccountPassword,
   exportBillsJson,
   importBillsJson,
@@ -26,7 +27,7 @@ import {
 } from '../lib/store';
 import { calculateBill, cliffWarning, unitsLeftToSlab } from '../lib/tariff';
 
-type UserTab = 'bills' | 'guardian' | 'plan' | 'solar' | 'settings' | 'profile';
+type UserTab = 'bills' | 'history' | 'guardian' | 'plan' | 'solar' | 'settings' | 'profile';
 
 export default function DashboardPage() {
   const { session, setSession, logout } = useAuth();
@@ -50,6 +51,11 @@ export default function DashboardPage() {
   const [pwMsg, setPwMsg] = useState<{ ok: boolean; text: string } | null>(null);
   const [showPwMeta, setShowPwMeta] = useState(false);
 
+  // Email change
+  const [newEmail, setNewEmail] = useState('');
+  const [emailPw, setEmailPw] = useState('');
+  const [emailMsg, setEmailMsg] = useState<{ ok: boolean; text: string } | null>(null);
+
   const billsLive = useMemo(() => {
     return store.bills.map((bill) => {
       const charges = calculateBill(
@@ -68,6 +74,32 @@ export default function DashboardPage() {
   }, [store.bills, store.tariff]);
 
   const guardianUnits = Math.max(0, Math.round((Number(currRead) || 0) - (Number(prevRead) || 0)));
+
+  // Monthly analytics (this month vs last month, from saved bill history)
+  const monthlyStats = useMemo(() => {
+    const now = new Date();
+    const thisMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}`;
+    const last = new Date(now.getFullYear(), now.getMonth() - 1, 1);
+    const lastMonth = `${last.getFullYear()}-${String(last.getMonth() + 1).padStart(2, '0')}`;
+    const sum = (month: string) => {
+      const rows = billsLive.filter((b) => b.month === month);
+      return {
+        count: rows.length,
+        units: rows.reduce((a, b) => a + b.units, 0),
+        total: rows.reduce((a, b) => a + b.total, 0),
+      };
+    };
+    const cur = sum(thisMonth);
+    const prev = sum(lastMonth);
+    return {
+      thisMonth,
+      lastMonth,
+      cur,
+      prev,
+      avgPerUnit: cur.units > 0 ? cur.total / cur.units : 0,
+      delta: prev.total > 0 ? cur.total - prev.total : 0,
+    };
+  }, [billsLive]);
   const guardianLeft = useMemo(
     () => unitsLeftToSlab(guardianUnits, latestBill?.category ?? 'protected', store.tariff),
     [guardianUnits, latestBill?.category, store.tariff]
@@ -151,8 +183,22 @@ export default function DashboardPage() {
     }
   };
 
+  const handleChangeEmail = async (e: FormEvent) => {
+    e.preventDefault();
+    setEmailMsg(null);
+    const res = await changeAccountEmail(session.email, emailPw, newEmail);
+    setEmailMsg({ ok: res.ok, text: res.message });
+    if (res.ok && res.session) {
+      setSession(res.session);
+      setNewEmail('');
+      setEmailPw('');
+      setStore(loadStore());
+    }
+  };
+
   const navItems: DashboardNavItem<UserTab>[] = [
     { id: 'bills', label: 'My Bills', icon: <IconBarChart size={17} />, badge: billsLive.length },
+    { id: 'history', label: 'History & Analytics', icon: <IconTrendingDown size={17} /> },
     { id: 'guardian', label: 'Guardian', icon: <IconShield size={17} /> },
     { id: 'plan', label: 'Savings Plan', icon: <IconTrendingDown size={17} />, badge: store.plans.length },
     { id: 'solar', label: 'Solar', icon: <IconSun size={17} /> },
@@ -274,6 +320,67 @@ export default function DashboardPage() {
             ))}
           </div>
         </>
+      )}
+
+      {activeTab === 'history' && (
+        <section className="bb-form-stack">
+          <div className="bb-kpi-grid-3">
+            <div className="bb-card bb-kpi-box">
+              <span>Bills this month ({monthlyStats.thisMonth})</span>
+              <strong>{monthlyStats.cur.count}</strong>
+            </div>
+            <div className="bb-card bb-kpi-box">
+              <span>Units this month</span>
+              <strong>{monthlyStats.cur.units} u</strong>
+            </div>
+            <div className="bb-card bb-kpi-box">
+              <span>Total this month</span>
+              <strong className="bb-money">Rs {monthlyStats.cur.total.toLocaleString('en-PK')}</strong>
+            </div>
+            <div className="bb-card bb-kpi-box">
+              <span>Avg rate / unit</span>
+              <strong>Rs {monthlyStats.avgPerUnit.toFixed(2)}</strong>
+            </div>
+            <div className="bb-card bb-kpi-box">
+              <span>Last month ({monthlyStats.lastMonth})</span>
+              <strong className="bb-money">Rs {monthlyStats.prev.total.toLocaleString('en-PK')}</strong>
+            </div>
+            <div className="bb-card bb-kpi-box">
+              <span>Change vs last month</span>
+              <strong className="bb-money">
+                {monthlyStats.prev.total > 0
+                  ? `${monthlyStats.delta >= 0 ? '+' : ''}Rs ${monthlyStats.delta.toLocaleString('en-PK')}`
+                  : '—'}
+              </strong>
+            </div>
+          </div>
+
+          <div className="bb-card bb-form-stack">
+            <h2>Full Bill History ({billsLive.length})</h2>
+            <p className="bb-info-note">
+              Har checked bill yahin save hota hai — month, units, total aur category ke saath.
+            </p>
+            <div className="bb-qa-grid">
+              {billsLive.map((bill) => (
+                <article key={bill.id} className="bb-qa-border bb-form-stack">
+                  <div>
+                    <strong>{bill.label}</strong>{' '}
+                    <span className="bb-source-badge">{bill.month}</span>
+                  </div>
+                  <p style={{ margin: 0 }}>
+                    {bill.units} units · {bill.charges.effectiveCategory} · {bill.disco} ·{' '}
+                    <strong className="bb-money">Rs {bill.total.toLocaleString('en-PK')}</strong>
+                  </p>
+                  <div className="bb-action-bar">
+                    <Link to={`/result/${bill.id}`} className="bb-btn bb-btn-outline bb-btn-sm">
+                      Open Result
+                    </Link>
+                  </div>
+                </article>
+              ))}
+            </div>
+          </div>
+        </section>
       )}
 
       {activeTab === 'guardian' && (
@@ -489,6 +596,47 @@ export default function DashboardPage() {
             <div>
               <button type="submit" className="bb-btn bb-btn-primary bb-btn-sm">
                 Save Name
+              </button>
+            </div>
+          </form>
+
+          <form onSubmit={(e) => void handleChangeEmail(e)} className="bb-card bb-form-stack">
+            <h2>Change Email</h2>
+            {emailMsg && (
+              <div className={`bb-alert ${emailMsg.ok ? 'bb-alert-green' : 'bb-alert-danger'}`}>
+                {emailMsg.text}
+              </div>
+            )}
+            <div className="bb-form-grid">
+              <label className="bb-field">
+                <span>Current Email</span>
+                <input type="email" disabled value={session.email} className="bb-input" />
+              </label>
+              <label className="bb-field">
+                <span>New Email</span>
+                <input
+                  type="email"
+                  required
+                  value={newEmail}
+                  onChange={(e) => setNewEmail(e.target.value)}
+                  placeholder="new@email.com"
+                  className="bb-input"
+                />
+              </label>
+              <label className="bb-field">
+                <span>Current Password (to confirm)</span>
+                <input
+                  type="password"
+                  required
+                  value={emailPw}
+                  onChange={(e) => setEmailPw(e.target.value)}
+                  className="bb-input"
+                />
+              </label>
+            </div>
+            <div>
+              <button type="submit" className="bb-btn bb-btn-primary">
+                Update Email
               </button>
             </div>
           </form>
