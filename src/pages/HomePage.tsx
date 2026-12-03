@@ -22,6 +22,7 @@ export default function HomePage() {
   const store = loadStore();
   const [deferredPrompt, setDeferredPrompt] = useState<BeforeInstallPromptEvent | null>(null);
   const [pwaNotice, setPwaNotice] = useState<string>('');
+  const [heroImgFailed, setHeroImgFailed] = useState(false);
 
   useEffect(() => {
     const handler = (e: Event) => {
@@ -107,12 +108,21 @@ export default function HomePage() {
         </div>
 
         <div className="bb-hero-photo-card">
-          <img
-            src="./images/solar-home.jpg"
-            alt="Residential rooftop solar installation in sunlight"
-            className="bb-hero-img"
-            loading="eager"
-          />
+          {heroImgFailed ? (
+            <div className="bb-hero-fallback" role="img" aria-label="Rooftop solar installation">
+              <IconSun size={44} />
+              <strong>Rooftop solar · Save with daytime self-use</strong>
+              <span>Export Rs 8.13/unit · Grid import Rs 37–55/unit</span>
+            </div>
+          ) : (
+            <img
+              src="./images/solar-home.jpg"
+              alt="Residential rooftop solar installation in sunlight"
+              className="bb-hero-img"
+              loading="eager"
+              onError={() => setHeroImgFailed(true)}
+            />
+          )}
           <div className="bb-hero-cliff-bar">
             <div>
               <span className="bb-stat-chip">200-Unit Cliff</span>

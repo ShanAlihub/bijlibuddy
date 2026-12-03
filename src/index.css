@@ -696,8 +696,35 @@ button,
   object-fit: cover;
 }
 
+.bb-hero-fallback {
+  width: 100%;
+  height: 240px;
+  background: linear-gradient(135deg, var(--green-dark) 0%, var(--green) 55%, var(--teal) 100%);
+  color: #ffffff;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  text-align: center;
+  padding: 1rem;
+}
+
+.bb-hero-fallback strong {
+  font-size: 1.05rem;
+}
+
+.bb-hero-fallback span {
+  font-size: 0.85rem;
+  opacity: 0.92;
+}
+
 @media (min-width: 860px) {
   .bb-hero-img {
+    height: 280px;
+  }
+
+  .bb-hero-fallback {
     height: 280px;
   }
 }

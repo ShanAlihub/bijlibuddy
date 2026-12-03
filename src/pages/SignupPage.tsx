@@ -14,7 +14,7 @@ export default function SignupPage() {
   const [password, setPassword] = useState('');
   const [confirmPassword, setConfirmPassword] = useState('');
   const [error, setError] = useState('');
-  const [googleNotice, setGoogleNotice] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   if (session) {

@@ -96,6 +96,32 @@ const BLOG_POSTS: BlogPost[] = [
 
 const CATEGORIES = ['All', 'Slabs & Tariffs', 'Solar 2026', 'Consumer Rights'] as const;
 
+function BlogThumb({ post, imgClass }: { post: BlogPost; imgClass: string }) {
+  const [failed, setFailed] = useState(false);
+  if (!post.image || failed) {
+    return (
+      <div className="bb-blog-visual" aria-label={post.imageAlt ?? post.title}>
+        <div className="bb-stat-chip">{post.category}</div>
+        <div style={{ fontSize: '1.05rem', fontWeight: 800, lineHeight: 1.3 }}>
+          {post.keyNumbers[0]}
+        </div>
+        <div style={{ fontSize: '0.82rem', opacity: 0.9 }}>
+          {post.readTime} · {post.date}
+        </div>
+      </div>
+    );
+  }
+  return (
+    <img
+      src={post.image}
+      alt={post.imageAlt ?? post.title}
+      className={imgClass}
+      loading="lazy"
+      onError={() => setFailed(true)}
+    />
+  );
+}
+
 export default function BlogPage() {
   const [filter, setFilter] = useState<(typeof CATEGORIES)[number]>('All');
   const [activePostId, setActivePostId] = useState<string | null>(null);
@@ -152,13 +178,7 @@ export default function BlogPage() {
 
           <h2>{activePost.title}</h2>
 
-          {activePost.image && (
-            <img
-              src={activePost.image}
-              alt={activePost.imageAlt ?? activePost.title}
-              className="bb-hero-img"
-            />
-          )}
+          <BlogThumb post={activePost} imgClass="bb-hero-img" />
 
           <div className="bb-blog-article-body">
             {activePost.paragraphs.map((para, i) => (
@@ -191,12 +211,7 @@ export default function BlogPage() {
           {visiblePosts.map((post) => (
             <article key={post.id} className="bb-blog-card">
               {post.image ? (
-                <img
-                  src={post.image}
-                  alt={post.imageAlt ?? post.title}
-                  className="bb-blog-img"
-                  loading="lazy"
-                />
+                <BlogThumb post={post} imgClass="bb-blog-img" />
               ) : (
                 <div className="bb-blog-visual" aria-label="300 vs 301 unit bill jump chart">
                   <div className="bb-stat-chip">S.R.O. 279(I)/2026</div>

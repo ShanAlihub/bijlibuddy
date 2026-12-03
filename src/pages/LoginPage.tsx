@@ -13,7 +13,7 @@ export default function LoginPage() {
   const [password, setPassword] = useState('');
   const [error, setError] = useState('');
   const [needsAdminSetup, setNeedsAdminSetup] = useState(false);
-  const [googleNotice, setGoogleNotice] = useState(false);
+  const [googleNotice, setGoogleNotice] = useState(true);
   const [submitting, setSubmitting] = useState(false);
 
   if (session) {
