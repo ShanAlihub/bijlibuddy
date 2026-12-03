@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AGENT_GREETING, AGENT_QUICK_CHIPS } from '../lib/agent';
-import { IconBolt } from '../components/Icons';
+import { IconBolt, IconMic, IconVolume, IconVolumeOff } from '../components/Icons';
 import { useAgentChat } from '../components/agentChat';
 
 export default function AgentPage() {
@@ -32,6 +32,24 @@ export default function AgentPage() {
       </div>
 
       <section className="bb-card bb-agent-page">
+        <div className="bb-agent-page-tools">
+          {chat.voiceSupported && (
+            <button
+              type="button"
+              className={`bb-agent-voice-toggle-page ${chat.voiceEnabled ? 'is-on' : ''}`}
+              aria-label={chat.voiceEnabled ? 'Voice jawab band karein' : 'Voice jawab chalayein'}
+              aria-pressed={chat.voiceEnabled}
+              onClick={chat.toggleVoice}
+            >
+              {chat.voiceEnabled ? <IconVolume size={18} /> : <IconVolumeOff size={18} />}
+              <span>Voice jawab: {chat.voiceEnabled ? 'ON' : 'OFF'}</span>
+            </button>
+          )}
+          {chat.micSupported && (
+            <span className="bb-agent-mic-hint">🎙️ Mic se bol kar bhi sawal pooch sakte hain</span>
+          )}
+        </div>
+
         <div className="bb-agent-messages bb-agent-messages-page">
           {chat.messages.length === 0 && (
             <div className="bb-agent-msg bb-agent-msg-agent">
@@ -105,6 +123,18 @@ export default function AgentPage() {
             aria-label="Ask the agent"
             className="bb-input"
           />
+          {chat.micSupported && (
+            <button
+              type="button"
+              className={`bb-agent-mic ${chat.listening ? 'is-listening' : ''}`}
+              aria-label={chat.listening ? 'Sunna band karein' : 'Bol kar sawal poochein'}
+              aria-pressed={chat.listening}
+              title={chat.listening ? 'Sun raha hoon… dobara dabayein to band karein' : 'Mic se bolein'}
+              onClick={() => (chat.listening ? chat.stopListening() : chat.startListening())}
+            >
+              <IconMic size={18} />
+            </button>
+          )}
           <button type="submit" className="bb-btn bb-btn-primary">
             Bhejein
           </button>

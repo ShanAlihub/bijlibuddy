@@ -1,22 +1,14 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
 import { AGENT_QUICK_CHIPS } from '../lib/agent';
-import { IconBolt, IconClose, IconMessage } from './Icons';
+import { IconBolt, IconClose, IconMessage, IconMic, IconVolume, IconVolumeOff } from './Icons';
 import { useAgentChat } from './agentChat';
 
 export default function AgentWidget() {
   const [open, setOpen] = useState(false);
-  const [showBubble, setShowBubble] = useState(false);
   const chat = useAgentChat(true);
   const [unitsInput, setUnitsInput] = useState('');
   const [unitsCat, setUnitsCat] = useState<'protected' | 'unprotected'>('unprotected');
-
-  const hasGreeting = chat.messages.length > 0;
-
-  // When the agent greets on its own, show the bubble so the visitor sees it.
-  useEffect(() => {
-    if (hasGreeting && !open) setShowBubble(true);
-  }, [hasGreeting, open]);
 
   const handleSubmit = (e: FormEvent) => {
     e.preventDefault();
@@ -33,20 +25,6 @@ export default function AgentWidget() {
 
   return (
     <div className="bb-agent-widget" aria-label="BijliBuddy agent">
-      {showBubble && hasGreeting && !open && (
-        <button
-          type="button"
-          className="bb-agent-bubble"
-          onClick={() => {
-            setOpen(true);
-            setShowBubble(false);
-          }}
-        >
-          {chat.messages[chat.messages.length - 1]?.text}
-          <span>Chat kholein →</span>
-        </button>
-      )}
-
       {open && (
         <section className="bb-agent-panel" role="dialog" aria-label="BijliBuddy agent chat">
           <header className="bb-agent-head">
@@ -57,6 +35,18 @@ export default function AgentWidget() {
               <strong>BijliBuddy Agent</strong>
               <small>6-agent crew · NEPRA hisab · Urdu / English</small>
             </div>
+            {chat.voiceSupported && (
+              <button
+                type="button"
+                className="bb-agent-voice-toggle"
+                aria-label={chat.voiceEnabled ? 'Voice jawab band karein' : 'Voice jawab chalayein'}
+                aria-pressed={chat.voiceEnabled}
+                title={chat.voiceEnabled ? 'Voice jawab: ON' : 'Voice jawab: OFF'}
+                onClick={chat.toggleVoice}
+              >
+                {chat.voiceEnabled ? <IconVolume size={18} /> : <IconVolumeOff size={18} />}
+              </button>
+            )}
             <button
               type="button"
               className="bb-agent-close"
@@ -143,6 +133,18 @@ export default function AgentWidget() {
               aria-label="Ask the agent"
               className="bb-input"
             />
+            {chat.micSupported && (
+              <button
+                type="button"
+                className={`bb-agent-mic ${chat.listening ? 'is-listening' : ''}`}
+                aria-label={chat.listening ? 'Sunna band karein' : 'Bol kar sawal poochein'}
+                aria-pressed={chat.listening}
+                title={chat.listening ? 'Sun raha hoon… dobara dabayein to band karein' : 'Mic se bolein'}
+                onClick={() => (chat.listening ? chat.stopListening() : chat.startListening())}
+              >
+                <IconMic size={18} />
+              </button>
+            )}
             <button type="submit" className="bb-btn bb-btn-primary bb-btn-sm">
               Bhejein
             </button>
@@ -164,11 +166,7 @@ export default function AgentWidget() {
         className="bb-agent-fab"
         aria-label={open ? 'Close BijliBuddy agent' : 'Open BijliBuddy agent'}
         aria-expanded={open}
-        onClick={() => {
-          setOpen((v) => !v);
-          if (!open) setShowBubble(false);
-          else setShowBubble(hasGreeting);
-        }}
+        onClick={() => setOpen((v) => !v)}
       >
         {open ? <IconClose size={24} /> : <IconMessage size={24} />}
         <span className="bb-agent-fab-label">Agent</span>

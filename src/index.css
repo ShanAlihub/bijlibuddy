@@ -2448,27 +2448,14 @@ button,
   line-height: 1;
 }
 
-.bb-agent-bubble {
-  text-align: left;
-  background: var(--surface);
-  border: 1px solid var(--border);
-  border-left: 4px solid var(--amber);
-  border-radius: 14px;
-  box-shadow: var(--shadow);
-  padding: 0.7rem 0.9rem;
-  max-width: 300px;
-  font-size: 0.88rem;
-  line-height: 1.45;
-  cursor: pointer;
-  color: var(--ink);
-}
-
-.bb-agent-bubble span {
-  display: block;
-  margin-top: 0.3rem;
-  color: var(--teal);
-  font-weight: 700;
-  font-size: 0.82rem;
+/* Small round WhatsApp-style FAB on mobile: icon only, no label. */
+@media (max-width: 639px) {
+  .bb-agent-fab {
+    padding: 0.7rem;
+  }
+  .bb-agent-fab-label {
+    display: none;
+  }
 }
 
 .bb-agent-panel {
@@ -2522,6 +2509,88 @@ button,
   color: #fff;
   cursor: pointer;
   padding: 0.3rem;
+}
+
+.bb-agent-voice-toggle {
+  background: rgba(255, 255, 255, 0.16);
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 999px;
+  color: #fff;
+  cursor: pointer;
+  padding: 0.35rem;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.bb-agent-voice-toggle[aria-pressed='false'] {
+  opacity: 0.65;
+}
+
+/* Mic button in the chat input row (widget + /agent page). */
+.bb-agent-mic {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+  width: 42px;
+  min-height: 42px;
+  border-radius: 50%;
+  border: 1px solid var(--border);
+  background: var(--surface);
+  color: var(--green-dark);
+  cursor: pointer;
+}
+
+.bb-agent-mic.is-listening {
+  background: #dc2626;
+  border-color: #dc2626;
+  color: #fff;
+  animation: bb-mic-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes bb-mic-pulse {
+  0%,
+  100% {
+    box-shadow: 0 0 0 0 rgba(220, 38, 38, 0.45);
+  }
+  50% {
+    box-shadow: 0 0 0 7px rgba(220, 38, 38, 0);
+  }
+}
+
+/* Voice toolbar on the full /agent page. */
+.bb-agent-page-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.6rem;
+}
+
+.bb-agent-voice-toggle-page {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  background: var(--bg);
+  color: var(--ink);
+  font-weight: 700;
+  font-size: 0.85rem;
+  padding: 0.35rem 0.75rem;
+  cursor: pointer;
+}
+
+.bb-agent-voice-toggle-page.is-on {
+  background: var(--green-soft);
+  color: var(--green-dark);
+  border-color: #bfe3cf;
+}
+
+.bb-agent-mic-hint {
+  font-size: 0.85rem;
+  color: var(--muted);
 }
 
 .bb-agent-messages {

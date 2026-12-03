@@ -85,126 +85,128 @@ export default function Navbar() {
   const currentLangShort = LANG_OPTIONS.find((o) => o.code === lang)?.short ?? 'Roman';
 
   return (
-    <header className="bb-header">
-      <div className="bb-header-inner">
-        <NavLink to="/" className="bb-brand" onClick={() => setMobileOpen(false)}>
-          <CircleLightningLogo size={36} />
-          <div className="bb-brand-copy">
-            <span className="bb-brand-name">BijliBuddy</span>
-            <span className="bb-brand-tag">{pack.home.tagline}</span>
-          </div>
-        </NavLink>
+    <>
+      <header className="bb-header">
+        <div className="bb-header-inner">
+          <NavLink to="/" className="bb-brand" onClick={() => setMobileOpen(false)}>
+            <CircleLightningLogo size={36} />
+            <div className="bb-brand-copy">
+              <span className="bb-brand-name">BijliBuddy</span>
+              <span className="bb-brand-tag">{pack.home.tagline}</span>
+            </div>
+          </NavLink>
 
-        <nav className="bb-nav-desktop" aria-label="Main navigation">
-          {navItems.map((item) => (
-            <NavLink
-              key={item.to}
-              to={item.to}
-              end={item.end}
-              className={({ isActive }) => `bb-nav-link ${isActive ? 'is-active' : ''}`}
-            >
-              {item.label}
-            </NavLink>
-          ))}
-        </nav>
+          <nav className="bb-nav-desktop" aria-label="Main navigation">
+            {navItems.map((item) => (
+              <NavLink
+                key={item.to}
+                to={item.to}
+                end={item.end}
+                className={({ isActive }) => `bb-nav-link ${isActive ? 'is-active' : ''}`}
+              >
+                {item.label}
+              </NavLink>
+            ))}
+          </nav>
 
-        <div className="bb-header-actions">
-          <div className="bb-lang-popover-wrap">
-            <button
-              type="button"
-              className="bb-icon-pill"
-              aria-expanded={langMenuOpen}
-              aria-label="Language & accessibility settings"
-              onClick={() => setLangMenuOpen((v) => !v)}
-            >
-              <IconGlobe size={16} />
-              <span>{currentLangShort}</span>
-            </button>
+          <div className="bb-header-actions">
+            <div className="bb-lang-popover-wrap">
+              <button
+                type="button"
+                className="bb-icon-pill"
+                aria-expanded={langMenuOpen}
+                aria-label="Language & accessibility settings"
+                onClick={() => setLangMenuOpen((v) => !v)}
+              >
+                <IconGlobe size={16} />
+                <span>{currentLangShort}</span>
+              </button>
 
-            {langMenuOpen && (
-              <>
-                <div
-                  className="bb-popover-backdrop"
-                  onClick={() => setLangMenuOpen(false)}
-                  aria-hidden="true"
-                />
-                <div className="bb-lang-popover" role="dialog" aria-label="Language options">
-                  <div className="bb-popover-label">Language</div>
-                  <div className="bb-popover-langs">
-                    {LANG_OPTIONS.map((opt) => (
-                      <button
-                        key={opt.code}
-                        type="button"
-                        onClick={() => {
-                          setLang(opt.code);
-                          setLangMenuOpen(false);
-                        }}
-                        className={`bb-popover-lang-btn ${lang === opt.code ? 'is-active' : ''}`}
-                      >
-                        {opt.full}
-                      </button>
-                    ))}
+              {langMenuOpen && (
+                <>
+                  <div
+                    className="bb-popover-backdrop"
+                    onClick={() => setLangMenuOpen(false)}
+                    aria-hidden="true"
+                  />
+                  <div className="bb-lang-popover" role="dialog" aria-label="Language options">
+                    <div className="bb-popover-label">Language</div>
+                    <div className="bb-popover-langs">
+                      {LANG_OPTIONS.map((opt) => (
+                        <button
+                          key={opt.code}
+                          type="button"
+                          onClick={() => {
+                            setLang(opt.code);
+                            setLangMenuOpen(false);
+                          }}
+                          className={`bb-popover-lang-btn ${lang === opt.code ? 'is-active' : ''}`}
+                        >
+                          {opt.full}
+                        </button>
+                      ))}
+                    </div>
+                    <div className="bb-popover-divider" />
+                    <button
+                      type="button"
+                      onClick={toggleBigText}
+                      aria-pressed={bigText}
+                      className={`bb-popover-a11y ${bigText ? 'is-active' : ''}`}
+                    >
+                      <span>A+ {pack.nav.bigText}</span>
+                      <span>{bigText ? 'ON' : 'OFF'}</span>
+                    </button>
+                    <div className="bb-popover-soon">
+                      Soon: سرائیکی · سنڌي · پښتو · بلوچی
+                    </div>
                   </div>
-                  <div className="bb-popover-divider" />
+                </>
+              )}
+            </div>
+
+            <div className="bb-auth-desktop">
+              {session ? (
+                <>
+                  <Link
+                    to={session.role === 'admin' ? '/admin' : '/dashboard'}
+                    className="bb-nav-user-pill"
+                  >
+                    <IconUser size={15} />
+                    <span>{session.role === 'admin' ? 'Admin' : session.name.split(' ')[0]}</span>
+                  </Link>
                   <button
                     type="button"
-                    onClick={toggleBigText}
-                    aria-pressed={bigText}
-                    className={`bb-popover-a11y ${bigText ? 'is-active' : ''}`}
+                    onClick={handleLogout}
+                    className="bb-btn-ghost"
+                    aria-label="Sign out"
                   >
-                    <span>A+ {pack.nav.bigText}</span>
-                    <span>{bigText ? 'ON' : 'OFF'}</span>
+                    <IconLogOut size={16} />
                   </button>
-                  <div className="bb-popover-soon">
-                    Soon: سرائیکی · سنڌي · پښتو · بلوچی
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
+                </>
+              ) : (
+                <>
+                  <Link to="/login" className="bb-nav-link">
+                    Sign in
+                  </Link>
+                  <Link to="/signup" className="bb-btn bb-btn-primary bb-btn-sm">
+                    Sign up
+                  </Link>
+                </>
+              )}
+            </div>
 
-          <div className="bb-auth-desktop">
-            {session ? (
-              <>
-                <Link
-                  to={session.role === 'admin' ? '/admin' : '/dashboard'}
-                  className="bb-nav-user-pill"
-                >
-                  <IconUser size={15} />
-                  <span>{session.role === 'admin' ? 'Admin' : session.name.split(' ')[0]}</span>
-                </Link>
-                <button
-                  type="button"
-                  onClick={handleLogout}
-                  className="bb-btn-ghost"
-                  aria-label="Sign out"
-                >
-                  <IconLogOut size={16} />
-                </button>
-              </>
-            ) : (
-              <>
-                <Link to="/login" className="bb-nav-link">
-                  Sign in
-                </Link>
-                <Link to="/signup" className="bb-btn bb-btn-primary bb-btn-sm">
-                  Sign up
-                </Link>
-              </>
-            )}
+            <button
+              type="button"
+              className="bb-mobile-menu-btn"
+              aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
+              aria-expanded={mobileOpen}
+              onClick={() => setMobileOpen((v) => !v)}
+            >
+              {mobileOpen ? <IconClose size={22} /> : <IconMenu size={22} />}
+            </button>
           </div>
-
-          <button
-            type="button"
-            className="bb-mobile-menu-btn"
-            aria-label={mobileOpen ? 'Close menu' : 'Open menu'}
-            aria-expanded={mobileOpen}
-            onClick={() => setMobileOpen((v) => !v)}
-          >
-            {mobileOpen ? <IconClose size={22} /> : <IconMenu size={22} />}
-          </button>
         </div>
-      </div>
+      </header>
 
       {mobileOpen && (
         <>
@@ -347,6 +349,6 @@ export default function Navbar() {
           </aside>
         </>
       )}
-    </header>
+    </>
   );
 }
