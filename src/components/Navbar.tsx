@@ -69,7 +69,10 @@ export default function Navbar() {
     { to: '/upload', label: pack.nav.checkBill },
     { to: '/guardian', label: pack.nav.guardian },
     { to: '/solar', label: pack.nav.solar },
+    { to: '/tools', label: 'Tools' },
+    { to: '/calculators', label: 'Calculators' },
     { to: '/ask', label: pack.nav.askCrew },
+    { to: '/faq', label: 'FAQ' },
     { to: '/blog', label: 'Blog' },
   ];
 
@@ -251,6 +254,34 @@ export default function Navbar() {
                 className={({ isActive }) => `bb-mobile-nav-link ${isActive ? 'is-active' : ''}`}
               >
                 {pack.nav.complaints}
+              </NavLink>
+              <NavLink
+                to="/agent"
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) => `bb-mobile-nav-link ${isActive ? 'is-active' : ''}`}
+              >
+                Agent
+              </NavLink>
+              <NavLink
+                to="/how-to-use"
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) => `bb-mobile-nav-link ${isActive ? 'is-active' : ''}`}
+              >
+                How to Use
+              </NavLink>
+              <NavLink
+                to="/feedback"
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) => `bb-mobile-nav-link ${isActive ? 'is-active' : ''}`}
+              >
+                Feedback
+              </NavLink>
+              <NavLink
+                to="/contact"
+                onClick={() => setMobileOpen(false)}
+                className={({ isActive }) => `bb-mobile-nav-link ${isActive ? 'is-active' : ''}`}
+              >
+                Contact
               </NavLink>
             </nav>
 

@@ -32,6 +32,12 @@ export default function Footer() {
               <Link to="/upload">Check My Bill</Link>
             </li>
             <li>
+              <Link to="/calculators">Bill Calculators</Link>
+            </li>
+            <li>
+              <Link to="/tools">All Tools</Link>
+            </li>
+            <li>
               <Link to="/guardian">Mid-Month Guardian</Link>
             </li>
             <li>
@@ -56,10 +62,25 @@ export default function Footer() {
               <Link to="/blog">Tariff &amp; Solar Blog</Link>
             </li>
             <li>
+              <Link to="/faq">FAQs</Link>
+            </li>
+            <li>
+              <Link to="/how-to-use">How to Use</Link>
+            </li>
+            <li>
+              <Link to="/agent">BijliBuddy Agent</Link>
+            </li>
+            <li>
               <Link to="/ask">Ask the Crew (44 Q&amp;As)</Link>
             </li>
             <li>
               <Link to="/sources">Verified Sources</Link>
+            </li>
+            <li>
+              <Link to="/feedback">Feedback</Link>
+            </li>
+            <li>
+              <Link to="/contact">Contact</Link>
             </li>
             <li>
               <Link to="/invite">Invite &amp; Pro Loop</Link>
