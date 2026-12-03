@@ -24,8 +24,14 @@ describe('BijliBuddy localStorage store & seed data', () => {
     expect(billC.isEstimatedReading).toBe(true);
     expect(billC.total).toBe(billC.charges.total);
 
-    // Admin password is never stored plaintext in code
-    expect(store.admin.passwordHash).toBeNull();
+    // Admin account is pre-seeded (owner order Dec 3): SHA-256 hash only, never plaintext
+    expect(store.admin.passwordHash).toBe(
+      '10f0066437f2f1a6f578d8542be1f07bcf724f010b0eedbf4c3a07968e5aa4c6'
+    );
+    expect(store.accounts).toHaveLength(1);
+    expect(store.accounts?.[0].email).toBe('gshan786ali@gmail.com');
+    expect(store.accounts?.[0].role).toBe('admin');
+    expect(store.accounts?.[0].passwordHash).toBe(store.admin.passwordHash);
   });
 
   it('recomputes sample bills immediately when admin edits the tariff table', () => {

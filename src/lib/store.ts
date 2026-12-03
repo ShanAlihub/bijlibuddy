@@ -12,6 +12,17 @@ export type AccountRole = 'admin' | 'user';
 
 export const ADMIN_EMAIL = 'gshan786ali@gmail.com';
 
+/**
+ * Pre-seeded admin credential (owner order, Dec 3 2026): the owner logs in directly
+ * with the email + password he provided — no first-run setup. ONLY the SHA-256
+ * hash is stored here, never the plaintext password. Trade-off, stated plainly:
+ * this hash ships in the public repo bundle, so the admin password MUST be changed
+ * after the buildathon (Admin → Change Password). The hash alone cannot log anyone
+ * in without the password, but it is visible to anyone who reads the code.
+ */
+export const ADMIN_PASSWORD_HASH =
+  '10f0066437f2f1a6f578d8542be1f07bcf724f010b0eedbf4c3a07968e5aa4c6';
+
 export interface UserAccount {
   email: string;
   name: string;
@@ -172,6 +183,65 @@ export interface AnalyticsCounters {
   topQuestions: { question: string; count: number }[];
 }
 
+export interface PricingPlan {
+  id: string;
+  name: string;
+  priceRs: number;
+  period: 'month' | 'once';
+  features: string;
+  active: boolean;
+}
+
+export type AdNetworkId = 'adsense' | 'adsterra' | 'monetag' | 'other';
+
+export interface AdNetworkConfig {
+  id: AdNetworkId;
+  name: string;
+  code: string;
+  enabled: boolean;
+  placements: string[];
+}
+
+export interface AdConfig {
+  enabled: boolean;
+  networks: AdNetworkConfig[];
+}
+
+export interface PaymentMethodConfig {
+  id: string;
+  name: string;
+  detail: string;
+  enabled: boolean;
+}
+
+export type AiModelKind = 'text' | 'image' | 'voice' | 'video';
+
+export interface AiModelConfig {
+  id: string;
+  provider: string;
+  model: string;
+  kind: AiModelKind;
+  apiKey: string;
+  freeTier: boolean;
+  enabled: boolean;
+  note: string;
+}
+
+export interface SeoConfig {
+  googleSearchConsole: string;
+  googleAnalyticsId: string;
+  googleTagManagerId: string;
+  bingVerification: string;
+  robotsAllowed: boolean;
+}
+
+export interface SiteHealthCheck {
+  id: string;
+  label: string;
+  status: 'pass' | 'fail';
+  detail: string;
+}
+
 export interface AdminState {
   email: string;
   passwordHash: string | null;
@@ -182,6 +252,19 @@ export interface AdminState {
   announcements: AnnouncementItem[];
   analytics: AnalyticsCounters;
   feedback: FeedbackItem[];
+  plansEnabled: boolean;
+  plans: PricingPlan[];
+  ads: AdConfig;
+  payments: PaymentMethodConfig[];
+  aiModels: AiModelConfig[];
+  seo: SeoConfig;
+  siteHealth: { lastCheckedAt: string | null; checks: SiteHealthCheck[] };
+}
+
+export interface SiteStats {
+  visits: number;
+  installs: number;
+  launchedAt: string;
 }
 
 export interface AppStore {
@@ -195,6 +278,7 @@ export interface AppStore {
   users: UserProfile;
   accounts?: UserAccount[];
   admin: AdminState;
+  siteStats: SiteStats;
 }
 
 const STORAGE_KEY = 'bijlibuddy_store_v1';
@@ -380,10 +464,19 @@ export function createInitialStore(): AppStore {
       streakMonths: 1,
       history6Months: [142, 165, 180, 174, 158, 150],
     },
-    accounts: [],
+    accounts: [
+      {
+        email: ADMIN_EMAIL,
+        name: 'BijliBuddy Admin',
+        passwordHash: ADMIN_PASSWORD_HASH,
+        createdAt: '2026-12-03T00:00:00.000Z',
+        role: 'admin',
+      },
+    ],
+    siteStats: { visits: 0, installs: 0, launchedAt: '2026-12-03' },
     admin: {
       email: ADMIN_EMAIL,
-      passwordHash: null, // Set on first admin setup; never stored plaintext in code
+      passwordHash: ADMIN_PASSWORD_HASH, // Pre-seeded (owner order Dec 3): hash only, never plaintext
       failedLoginAttempts: 0,
       lockedUntil: null,
       sampleBills,
@@ -399,6 +492,99 @@ export function createInitialStore(): AppStore {
         topQuestions: [],
       },
       feedback: [],
+      plansEnabled: false,
+      plans: [
+        {
+          id: 'plan-free',
+          name: 'Free',
+          priceRs: 0,
+          period: 'month',
+          features: 'Bill check, 6-agent explainer, Guardian, solar simulator',
+          active: true,
+        },
+        {
+          id: 'plan-pro',
+          name: 'Pro',
+          priceRs: 499,
+          period: 'month',
+          features: 'Unlimited bills, monthly history, reminders, priority agent answers',
+          active: false,
+        },
+        {
+          id: 'plan-agent',
+          name: 'Agent for Business',
+          priceRs: 4999,
+          period: 'month',
+          features: 'Agent on your own site, multi-model answers, WhatsApp alerts',
+          active: false,
+        },
+      ],
+      ads: {
+        enabled: false,
+        networks: [
+          { id: 'adsense', name: 'Google AdSense', code: '', enabled: false, placements: ['home-top', 'result-bottom'] },
+          { id: 'adsterra', name: 'Adsterra', code: '', enabled: false, placements: ['home-top'] },
+          { id: 'monetag', name: 'Monetag', code: '', enabled: false, placements: ['home-top'] },
+          { id: 'other', name: 'Other network', code: '', enabled: false, placements: [] },
+        ],
+      },
+      payments: [
+        { id: 'pay-jazzcash', name: 'JazzCash', detail: '', enabled: false },
+        { id: 'pay-easypaisa', name: 'Easypaisa', detail: '', enabled: false },
+        { id: 'pay-bank', name: 'Bank Transfer', detail: '', enabled: false },
+        { id: 'pay-paypal', name: 'PayPal (International)', detail: '', enabled: false },
+        { id: 'pay-card', name: 'Debit / Credit Card', detail: '', enabled: false },
+      ],
+      aiModels: [
+        {
+          id: 'model-crew',
+          provider: 'BijliBuddy (built-in)',
+          model: '6-Agent Crew + 44 verified Q&As',
+          kind: 'text',
+          apiKey: '',
+          freeTier: true,
+          enabled: true,
+          note: 'Local, deterministic — no key needed, no cost.',
+        },
+        {
+          id: 'model-tariff',
+          provider: 'BijliBuddy (built-in)',
+          model: 'NEPRA tariff engine (S.R.O. 279(I)/2026)',
+          kind: 'text',
+          apiKey: '',
+          freeTier: true,
+          enabled: true,
+          note: 'Deterministic rupee math — never uses an LLM for figures.',
+        },
+        {
+          id: 'model-gemini',
+          provider: 'Google AI Studio',
+          model: 'Gemini (free tier)',
+          kind: 'text',
+          apiKey: '',
+          freeTier: true,
+          enabled: false,
+          note: 'Paste a free AI Studio key to enable model narration (/api/explain).',
+        },
+        {
+          id: 'model-openai',
+          provider: 'OpenAI',
+          model: 'GPT (free tier)',
+          kind: 'text',
+          apiKey: '',
+          freeTier: true,
+          enabled: false,
+          note: 'Optional — only used when a key is saved here.',
+        },
+      ],
+      seo: {
+        googleSearchConsole: '',
+        googleAnalyticsId: '',
+        googleTagManagerId: '',
+        bingVerification: '',
+        robotsAllowed: true,
+      },
+      siteHealth: { lastCheckedAt: null, checks: [] },
     },
   };
 }
@@ -441,6 +627,38 @@ export function loadStore(): AppStore {
       normalized.admin.passwordHash === null
     ) {
       normalized.admin.email = ADMIN_EMAIL;
+    }
+    // v2 migration: pre-seeded admin login (owner order Dec 3) + new admin sections.
+    if (!normalized.siteStats) {
+      normalized.siteStats = { visits: 0, installs: 0, launchedAt: '2026-12-03' };
+    }
+    if (normalized.admin) {
+      const defaults = createInitialStore().admin;
+      const a = normalized.admin as Partial<AdminState>;
+      if (a.passwordHash == null && (a.email ?? '').toLowerCase() === ADMIN_EMAIL.toLowerCase()) {
+        a.passwordHash = ADMIN_PASSWORD_HASH;
+      }
+      if (a.plansEnabled === undefined) a.plansEnabled = defaults.plansEnabled;
+      if (!Array.isArray(a.plans)) a.plans = defaults.plans;
+      if (!a.ads) a.ads = defaults.ads;
+      if (!Array.isArray(a.payments)) a.payments = defaults.payments;
+      if (!Array.isArray(a.aiModels)) a.aiModels = defaults.aiModels;
+      if (!a.seo) a.seo = defaults.seo;
+      if (!a.siteHealth) a.siteHealth = defaults.siteHealth;
+      if (
+        a.passwordHash === ADMIN_PASSWORD_HASH &&
+        !normalized.accounts.some(
+          (acc) => acc.email.toLowerCase() === ADMIN_EMAIL.toLowerCase() && acc.role === 'admin'
+        )
+      ) {
+        normalized.accounts.push({
+          email: ADMIN_EMAIL,
+          name: 'BijliBuddy Admin',
+          passwordHash: ADMIN_PASSWORD_HASH,
+          createdAt: '2026-12-03T00:00:00.000Z',
+          role: 'admin',
+        });
+      }
     }
     return normalized;
   } catch {
@@ -1022,3 +1240,120 @@ export function importBillsJson(
   }
 }
 
+
+/**
+ * Merges a partial AdminState patch into the stored admin config and saves it.
+ * Used by the v2 admin sections (plans, ads, payments, AI models, SEO, health).
+ */
+export function patchAdmin(patch: Partial<AdminState>): AppStore {
+  const current = loadStore();
+  const updated: AppStore = {
+    ...current,
+    admin: { ...current.admin, ...patch },
+  };
+  saveStore(updated);
+  return updated;
+}
+
+/**
+ * Changes a user account's email (requires the current password).
+ * Updates the account record, the display profile and the active session.
+ */
+export async function changeAccountEmail(
+  currentEmail: string,
+  currentPassword: string,
+  newEmail: string
+): Promise<{ ok: boolean; message: string; store?: AppStore; session?: AuthSession }> {
+  const cleanCurrent = currentEmail.trim().toLowerCase();
+  const cleanNew = newEmail.trim().toLowerCase();
+  if (!cleanNew.includes('@') || !cleanNew.includes('.')) {
+    return { ok: false, message: 'Enter a valid new email address.' };
+  }
+  if (cleanNew === cleanCurrent) {
+    return { ok: false, message: 'New email is the same as the current one.' };
+  }
+  if (cleanNew === ADMIN_EMAIL.toLowerCase()) {
+    return { ok: false, message: 'This email is reserved for the admin account.' };
+  }
+  const current = loadStore();
+  const target = (current.accounts ?? []).find(
+    (a) => a.email.toLowerCase() === cleanCurrent && a.role === 'user'
+  );
+  if (!target) {
+    return { ok: false, message: 'Account not found.' };
+  }
+  if ((current.accounts ?? []).some((a) => a.email.toLowerCase() === cleanNew)) {
+    return { ok: false, message: 'Another account already uses this email.' };
+  }
+  const digest = await hashPassword(currentPassword);
+  if (digest !== target.passwordHash) {
+    return { ok: false, message: 'Current password is incorrect.' };
+  }
+  const updated: AppStore = {
+    ...current,
+    accounts: (current.accounts ?? []).map((a) =>
+      a.email.toLowerCase() === cleanCurrent ? { ...a, email: cleanNew } : a
+    ),
+  };
+  saveStore(updated);
+  const sess = loadSession();
+  const nextSession =
+    sess && sess.email.toLowerCase() === cleanCurrent
+      ? { ...sess, email: cleanNew }
+      : sess;
+  if (nextSession) saveSession(nextSession);
+  return {
+    ok: true,
+    message: 'Email updated.',
+    store: updated,
+    session: nextSession ?? undefined,
+  };
+}
+
+/**
+ * Saves a public feedback / contact message into the admin feedback inbox.
+ * Stored locally in the browser; the admin reviews it under Feedback Inbox.
+ */
+export function submitPublicFeedback(input: {
+  name?: string;
+  category: string;
+  message: string;
+  billId?: string;
+}): { ok: boolean; message: string; store?: AppStore } {
+  const text = input.message.trim();
+  if (text.length < 4) {
+    return { ok: false, message: 'Please write a short message (at least 4 characters).' };
+  }
+  const current = loadStore();
+  const item: FeedbackItem = {
+    id: `fb-${Date.now()}`,
+    billId: input.billId,
+    field: input.category,
+    ocrValue: '',
+    correctedValue: input.name?.trim() || 'Guest',
+    note: text,
+    fixed: false,
+    createdAt: new Date().toISOString(),
+  };
+  const updated: AppStore = {
+    ...current,
+    admin: { ...current.admin, feedback: [item, ...current.admin.feedback] },
+  };
+  saveStore(updated);
+  return { ok: true, message: 'Thank you — your message was saved for the admin.', store: updated };
+}
+
+/**
+ * Deletes a user account (admin only). The admin account can never be deleted.
+ */
+export function deleteUserAccount(email: string): AppStore {
+  const current = loadStore();
+  const clean = email.trim().toLowerCase();
+  if (clean === ADMIN_EMAIL.toLowerCase()) return current;
+  const updated: AppStore = {
+    ...current,
+    accounts: (current.accounts ?? []).filter((a) => a.email.toLowerCase() !== clean),
+  };
+  saveStore(updated);
+  return updated;
+}
