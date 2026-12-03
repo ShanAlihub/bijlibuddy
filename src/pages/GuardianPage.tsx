@@ -151,10 +151,8 @@ export default function GuardianPage() {
   return (
     <div className="bb-page bb-fade-in">
       <div className="bb-page-header">
-        <h1>🛡️ Mid-Month Check — Protected Status Guardian</h1>
-        <p>
-          Check your meter mid-cycle BEFORE crossing 200 (protected), 300, or 400 units.
-        </p>
+        <h1>Mid-Month Meter Guardian</h1>
+        <p>Check your meter before crossing 200, 300, or 400 units.</p>
       </div>
 
       <div className="bb-two-col">

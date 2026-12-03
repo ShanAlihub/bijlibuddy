@@ -25,30 +25,32 @@ export default function ComplaintsPage() {
   return (
     <div className="bb-page bb-fade-in">
       <div className="bb-page-header">
-        <h1>📮 Complaint Tracker</h1>
-        <p>
-          Track filed bill disputes from 118 / CCMS through SDO → XEN → NEPRA (051-9207200).
-        </p>
+        <h1>Complaint Tracker</h1>
+        <p>Track bill disputes from 118 / CCMS through SDO, XEN, and NEPRA (051-9207200).</p>
       </div>
 
       {store.complaints.length === 0 ? (
         <section className="bb-card bb-form-stack">
           <h2>No complaints filed yet</h2>
-          <p>
-            When BijliBuddy&apos;s Detective Agent flags a dispute-eligible problem (e.g., estimated reading &quot;E&quot; or &gt;30-day cycle), clicking{' '}
-            <strong>Shikayat Letter Banao</strong> on the Result screen generates a PDF and logs it here automatically.
+          <p className="bb-info-note">
+            When Detective flags a dispute-eligible issue (estimated reading or &gt;30-day cycle), generate a complaint PDF on the Result page to track it here.
           </p>
-          <div className="bb-alert bb-alert-amber">
-            <strong>Escalation Ladder (TRAINING-QA Q39):</strong>
-            <ol style={{ margin: '0.4rem 0 0', paddingInlineStart: '1.2rem' }}>
-              <li><strong>118 / CCMS (ccms.pitc.com.pk):</strong> File &amp; ALWAYS save your complaint number.</li>
-              <li><strong>SDO (Sub-Division Office):</strong> Written application + dated meter photo + CNIC + 5–6 bills. Revised estimated bill due within 15 working days.</li>
-              <li><strong>XEN / Head Q&amp;A:</strong> Email <strong>QACCMS@PITC.COM.PK</strong> if unresolved.</li>
-              <li><strong>NEPRA Consumer Affairs:</strong> Call <strong>051-9207200</strong> (nepra.org.pk) within 1 year of the billing error.</li>
-            </ol>
-          </div>
+          <details className="bb-details-card">
+            <summary className="bb-details-summary">
+              <span>View 4-Step Escalation Ladder</span>
+              <span className="bb-source-badge">118 → NEPRA</span>
+            </summary>
+            <div className="bb-details-body">
+              <ol style={{ margin: 0, paddingInlineStart: '1.2rem' }}>
+                <li><strong>118 / CCMS (ccms.pitc.com.pk):</strong> File &amp; save your complaint number.</li>
+                <li><strong>SDO Office:</strong> Written request + dated meter photo + CNIC + 5–6 bills (15 working days rule).</li>
+                <li><strong>XEN / Head Q&amp;A:</strong> Email <strong>QACCMS@PITC.COM.PK</strong> if unresolved.</li>
+                <li><strong>NEPRA Consumer Affairs:</strong> Call <strong>051-9207200</strong> within 1 year.</li>
+              </ol>
+            </div>
+          </details>
           <Link to="/result/sample-bill-c" className="bb-btn bb-btn-primary">
-            ⚡ Try Sample C (Estimated + 35-Day Bill) to File a Demo Complaint
+            Try Sample C (Estimated + 35-Day Bill)
           </Link>
         </section>
       ) : (

@@ -152,10 +152,8 @@ export default function PlanPage() {
   return (
     <div className="bb-page bb-fade-in">
       <div className="bb-page-header">
-        <h1>📉 Savings Plan — {bill.label}</h1>
-        <p>
-          Set your unit target (stay under 200 or next slab down), tune appliances, and track monthly check-ins.
-        </p>
+        <h1>Savings Plan — {bill.label}</h1>
+        <p>Set next month&apos;s unit target and adjust daily appliance hours.</p>
       </div>
 
       <section className="bb-kpi-grid-3">

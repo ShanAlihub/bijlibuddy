@@ -64,10 +64,8 @@ export default function InvitePage() {
   return (
     <div className="bb-page bb-fade-in">
       <div className="bb-page-header">
-        <h1>🤝 Invite &amp; Monthly Loop</h1>
-        <p>
-          Invite a friend to unlock the Pro Savings Plan for both sides (local demo of the growth loop), track streaks, and manage due-date reminders.
-        </p>
+        <h1>Invite &amp; Monthly Reminders</h1>
+        <p>Share your referral code and manage due-date and .ics calendar reminders.</p>
       </div>
 
       <section className="bb-kpi-grid-3">
